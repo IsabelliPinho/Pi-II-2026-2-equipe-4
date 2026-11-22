@@ -11,4 +11,8 @@ nbactions.xml
 .vscode/
 .DS_Store
 *.iml
-docker-compose.db.yml 
+backups/
+
+# Arquivos locais (não versionar)
+docker-compose.db.yml
+backend/src/main/resources/application.properties
