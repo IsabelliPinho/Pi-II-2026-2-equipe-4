@@ -2,7 +2,7 @@
 
 **Projeto Integrador II — Equipe 4-Gabi Cake**
 
-O documento define as 10 rotas HTTP da API do sistema Gabi Cake, derivadas diretamente dos Requisitos Funcionais (RF 001 a RF010).
+O documento define as 14 rotas HTTP da API do sistema Gabi Cake, derivadas diretamente dos Requisitos Funcionais (RF 001 a RF012).
 
 ## **Requisitos Funcionais Mapeados**
 
@@ -16,6 +16,8 @@ O documento define as 10 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * **RF008** — Lembrete de pedidos próximos do prazo  
 * **RF009** — Cancelamento de pedidos  
 * **RF010** — Controle financeiro
+* **RF011** — Verificação do raio de entrega
+* **RF012** _ Autenticação e controle de sessão 
 
 ## **Convenções Gerais**
 
@@ -161,7 +163,7 @@ O documento define as 10 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * **Requisito:** RF003, RF007  
 * **Caminho:** /pedidos/consulta  
 * **Método:** GET  
-* **Parâmetros de Query:** status (opcional), inicio (opcional), fim (opcional)  
+* **Parâmetros de Query:** status (opcional)  
 * **Status HTTP de Sucesso:** 200 OK
 
 **Exemplo de Chamada:** /pedidos/consulta?status=PENDENTE
@@ -346,12 +348,88 @@ Status HTTP: 404   Not Found
   **Resposta:**
 
 {
-  "valido": true,
+  "disponivel": true,
   "mensagem": "Endereço dentro da área de cobertura para entrega."
 }
 
 **Nota: Todos os campos do corpo de entrada (cep, bairro, rua e numCasa) são obrigatórios para que o sistema consiga calcular corretamente a rota e a viabilidade da entrega. Se algum campo obrigatório estiver em branco ou ausente, a API retornará o status 400 Bad Request.**
-  
 
+### **12\.Cadastrar usuário**
 
+- **Requisito:**suporte ao RF012
+- **Caminho:**/usuarios/cadastro 
+- **Método:**POST
+- **Status HTTP de Sucesso:** 201 Created 
 
+**Body de Entrada:**
+
+{  
+  "nome": "string",
+  "login": "string",
+  "senha": "string",
+  "perfil": "GERENTE"
+}
+
+  **Resposta:**
+
+{
+  "id": 1,
+  "nome": "string",
+  "login": "string",
+  "perfis": [
+    "GERENTE"
+  ],
+  "ativo": true
+}
+
+**Nota:cadastro de usuário com perfil GERENTE ou FUNCIONARIO,suporte ao RF012. Todos os campos obrigatórios devem ser preenchidos corretamente; caso contrário, a API retornará status 400 Bad Request ou conflito de cadastro.**
+
+---
+
+### **13\.Autenticar usuário (Login)**
+
+- **Requisito:** RF012 e RN006
+- **Caminho:**/auth/login 
+- **Método:**POST
+- **Status HTTP de Sucesso:** 200 OK 
+
+**Body de Entrada:**
+
+{  
+  "login": "string",
+  "senha": "string"
+}
+
+  **Resposta:**
+
+{
+  "id": 1,
+  "nome": "string",
+  "login": "string",
+  "perfis": [
+    "GERENTE"
+  ],
+  "perfil": "GERENTE",
+  "token": "string"
+}
+
+**Nota:Autentica o usuário e retorna os campos id, nome, login, perfis, perfil e token utilizados pelo front-end. Em caso de credenciais incorretas, a API retorna status 401 Unauthorized (via SecurityException no GlobalExceptionHandler); após 3 tentativas consecutivas malsucedidas (RN006), o acesso é bloqueado temporariamente.**
+
+---
+
+### **14\.Encerrar sessão (Logout)**
+
+- **Requisito:** RF012
+- **Caminho:**/auth/logout 
+- **Método:**POST
+- **Status HTTP de Sucesso:** 204 No Content 
+
+**Body de Entrada:**
+
+{}
+
+  **Resposta:**
+
+Sem corpo de resposta (204 No Content).
+
+**Nota: Recebe o cabeçalho Authorization (ex.: Bearer <token>) e revoga a sessão ativa do token informado. Caso a requisição não possua sessão ou token válido, a API retornará status 401 Unauthorized.**
