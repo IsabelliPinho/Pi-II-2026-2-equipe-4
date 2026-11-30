@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import "../styles/Pedido.css";
 import { listarProdutos } from "../services/api";
@@ -10,7 +11,26 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
     const [mensagemErro, setMensagemErro] = useState("");
     const [statusModal, setStatusModal] = useState("idle");
 
-    // Carrega os produtos do backend
+    const [personalizacao, setPersonalizacao] = useState({
+        tamanho: "1kg",
+        recheio1: "Brigadeiro",
+        recheio2: "Brigadeiro",
+        andar: "Andar único",
+        tema: "",
+        cobertura: "Ninho",
+        decoracao: "",
+        massa: "Branca",
+        restricoes: ""
+    });
+
+    function alterarPersonalizacao(campo, valor) {
+        setPersonalizacao((atual) => ({
+            ...atual,
+            [campo]: valor
+        }));
+    }
+
+    // Carrega os produtos do backend.
     async function carregarProdutos() {
         try {
             setCarregando(true);
@@ -35,11 +55,9 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
             } else {
                 setProdutoSelecionado("");
             }
-
         } catch (erro) {
             console.error("Erro ao carregar produtos:", erro);
 
-            // Mensagens específicas para cada situação
             if (erro.status === 401 || erro.status === 403) {
                 setErro(
                     "Não foi possível acessar o catálogo de produtos. Verifique a autorização da rota no backend."
@@ -56,7 +74,6 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
 
             setProdutos([]);
             setProdutoSelecionado("");
-
         } finally {
             setCarregando(false);
         }
@@ -66,13 +83,11 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
         carregarProdutos();
     }, []);
 
-    // Adiciona o produto selecionado ao carrinho
+    // Adiciona o produto e suas personalizações ao carrinho.
     function adicionarProdutoAoCarrinho() {
         setMensagemErro("");
 
-        if (carregando || erro) {
-            return;
-        }
+        if (carregando || erro) return;
 
         if (produtos.length === 0) {
             setMensagemErro(
@@ -102,14 +117,33 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
         setStatusModal("processing");
 
         try {
+            const recheios = [
+                personalizacao.recheio1,
+                personalizacao.recheio2
+            ].filter(Boolean);
+
             adicionarCarrinho({
                 idProduto: produto.id,
                 nome: produto.nome,
-                preco: produto.preco
+                preco: produto.preco,
+                quantidade: 1,
+
+                // Campos correspondentes aos itens do pedido.
+                peso: Number(
+                    personalizacao.tamanho.replace("kg", "")
+                ),
+                tipoMassa: personalizacao.massa,
+                tipoRecheio: recheios.join(" / "),
+                tema: personalizacao.tema.trim(),
+
+                // Personalizações adicionais preservadas no frontend.
+                andar: personalizacao.andar,
+                cobertura: personalizacao.cobertura,
+                decoracao: personalizacao.decoracao.trim(),
+                restricoes: personalizacao.restricoes.trim()
             });
 
             setStatusModal("success");
-
         } catch (erro) {
             console.error(
                 "Erro ao adicionar ao carrinho:",
@@ -126,7 +160,6 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
 
     return (
         <div className="pedido-container">
-
             <header className="pedido-header">
                 <h1>Faça seu Pedido</h1>
 
@@ -143,12 +176,10 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
             </header>
 
             <main className="pedido-main">
-
                 <div className="pedido-card">
 
                     {/* ESTRUTURA DO BOLO */}
                     <section className="estrutura-bolo">
-
                         <h2>Estrutura do Bolo</h2>
 
                         {carregando && (
@@ -186,7 +217,6 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                             !erro &&
                             produtos.length > 0 && (
                                 <div className="campo-pedido">
-
                                     <label htmlFor="produto">
                                         Produto do catálogo <span>*</span>
                                     </label>
@@ -212,7 +242,6 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                             </option>
                                         ))}
                                     </select>
-
                                 </div>
                             )}
 
@@ -225,16 +254,20 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                             </p>
                         )}
 
-                        {/* TAMANHO */}
                         <div className="campo-pedido">
-
                             <label htmlFor="tamanho">
                                 Tamanho <span>*</span>
                             </label>
 
                             <select
                                 id="tamanho"
-                                defaultValue="1kg"
+                                value={personalizacao.tamanho}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "tamanho",
+                                        e.target.value
+                                    )
+                                }
                             >
                                 <option>1kg</option>
                                 <option>2kg</option>
@@ -242,112 +275,124 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                 <option>4kg</option>
                                 <option>5kg</option>
                             </select>
-
                         </div>
 
                         <p className="observacao">
                             1kg serve aprox. 20 pessoas
                         </p>
 
-                        {/* PRIMEIRO RECHEIO */}
                         <div className="campo-pedido">
-
                             <label htmlFor="recheio1">
                                 1º Recheio <span>*</span>
                             </label>
 
                             <select
                                 id="recheio1"
-                                defaultValue="Brigadeiro"
+                                value={personalizacao.recheio1}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "recheio1",
+                                        e.target.value
+                                    )
+                                }
                             >
                                 <option>Brigadeiro</option>
                                 <option>Beijinho</option>
                                 <option>Ninho</option>
                                 <option>Doce de leite</option>
                             </select>
-
                         </div>
 
-                        {/* SEGUNDO RECHEIO */}
                         <div className="campo-pedido">
-
                             <label htmlFor="recheio2">
                                 2º Recheio
                             </label>
 
                             <select
                                 id="recheio2"
-                                defaultValue="Brigadeiro"
+                                value={personalizacao.recheio2}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "recheio2",
+                                        e.target.value
+                                    )
+                                }
                             >
+                                <option value="">Sem segundo recheio</option>
                                 <option>Brigadeiro</option>
                                 <option>Beijinho</option>
                                 <option>Ninho</option>
                                 <option>Doce de leite</option>
                             </select>
-
                         </div>
 
-                        {/* ANDAR */}
                         <div className="campo-pedido">
-
                             <label htmlFor="andar">
                                 Andar <span>*</span>
                             </label>
 
                             <select
                                 id="andar"
-                                defaultValue="Andar único"
+                                value={personalizacao.andar}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "andar",
+                                        e.target.value
+                                    )
+                                }
                             >
                                 <option>Andar único</option>
                                 <option>2 andares</option>
                                 <option>3 andares</option>
                             </select>
-
                         </div>
 
-                        {/* TEMA */}
                         <div className="campo-textarea">
-
                             <label htmlFor="tema">
                                 Tema <span>*</span>
                             </label>
 
                             <textarea
                                 id="tema"
+                                value={personalizacao.tema}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "tema",
+                                        e.target.value
+                                    )
+                                }
                                 placeholder="Descreva aqui as características do seu pedido"
                             />
-
                         </div>
-
                     </section>
 
                     {/* ACABAMENTO DO BOLO */}
                     <section className="acabamento-bolo">
-
                         <h2>Acabamento do Bolo</h2>
 
-                        {/* COBERTURA */}
                         <div className="campo-pedido">
-
                             <label htmlFor="cobertura">
                                 Cobertura <span>*</span>
                             </label>
 
                             <select
                                 id="cobertura"
-                                defaultValue="Ninho"
+                                value={personalizacao.cobertura}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "cobertura",
+                                        e.target.value
+                                    )
+                                }
                             >
                                 <option>Ninho</option>
                                 <option>Chantilly</option>
                                 <option>Ganache</option>
                                 <option>Buttercream</option>
                             </select>
-
                         </div>
 
-                        {/* DECORAÇÃO */}
                         <div className="campo-textarea">
-
                             <label htmlFor="decoracao">
                                 Topo &amp;
                                 <br />
@@ -356,32 +401,39 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
 
                             <textarea
                                 id="decoracao"
+                                value={personalizacao.decoracao}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "decoracao",
+                                        e.target.value
+                                    )
+                                }
                                 placeholder="Descreva a decoração do bolo"
                             />
-
                         </div>
 
-                        {/* MASSA */}
                         <div className="campo-pedido">
-
                             <label htmlFor="massa">
                                 Massa <span>*</span>
                             </label>
 
                             <select
                                 id="massa"
-                                defaultValue="Branca"
+                                value={personalizacao.massa}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "massa",
+                                        e.target.value
+                                    )
+                                }
                             >
                                 <option>Branca</option>
                                 <option>Chocolate</option>
                                 <option>Red Velvet</option>
                             </select>
-
                         </div>
 
-                        {/* RESTRIÇÕES ALIMENTARES */}
                         <div className="campo-textarea">
-
                             <label htmlFor="restricoes">
                                 Restrições
                                 <br />
@@ -390,11 +442,16 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
 
                             <textarea
                                 id="restricoes"
+                                value={personalizacao.restricoes}
+                                onChange={(e) =>
+                                    alterarPersonalizacao(
+                                        "restricoes",
+                                        e.target.value
+                                    )
+                                }
                                 placeholder="Descreva se houver alguma restrição"
                             />
-
                         </div>
-
                     </section>
 
                     {/* ADICIONAR AO CARRINHO */}
@@ -416,9 +473,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
 
                         Adicionar ao carrinho
                     </button>
-
                 </div>
-
             </main>
 
             {/* MODAL DE PROCESSAMENTO */}
@@ -430,13 +485,11 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                     aria-label="Adicionando produto ao carrinho"
                 >
                     <div className="card-modal card-loading">
-
                         <div className="spinner-modal"></div>
 
                         <p className="texto-processing">
                             Adicionando produto ao carrinho...
                         </p>
-
                     </div>
                 </div>
             )}
@@ -450,7 +503,6 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                     aria-label="Produto adicionado ao carrinho"
                 >
                     <div className="card-modal card-sucesso">
-
                         <button
                             type="button"
                             className="btn-fechar-modal"
@@ -471,11 +523,9 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                         <p className="subtitulo-confirmacao">
                             O produto foi adicionado ao carrinho.
                         </p>
-
                     </div>
                 </div>
             )}
-
         </div>
     );
 }

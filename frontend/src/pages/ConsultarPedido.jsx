@@ -1,11 +1,18 @@
+
 import { useEffect, useState } from "react";
 import "../styles/ConsultarPedido.css";
+
 import {
     atualizarPedido,
     buscarClientes,
     consultarPedidos
 } from "../services/api";
-import { STATUS, estaPendente, formatarDia } from "../utils/Pedidos";
+
+import {
+    STATUS,
+    estaPendente,
+    formatarDia
+} from "../utils/Pedidos";
 
 const POR_PAGINA = 5;
 
@@ -30,21 +37,29 @@ function ConsultarPedido({
 }) {
     const [inicio, setInicio] = useState("");
     const [fim, setFim] = useState("");
+
     const [pedidos, setPedidos] = useState([]);
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState("");
+
     const [pagina, setPagina] = useState(1);
     const [clientesPorId, setClientesPorId] = useState({});
+
     const [aCancelar, setACancelar] = useState(null);
     const [cancelando, setCancelando] = useState(false);
+
     const [aviso, setAviso] = useState("");
 
+    // RF003: consulta pedidos por período.
     async function buscar(de = inicio, ate = fim) {
         setErro("");
         setAviso("");
 
         if (de && ate && de > ate) {
-            setErro("A data inicial não pode ser posterior à data final.");
+            setErro(
+                "A data inicial não pode ser posterior à data final."
+            );
+
             setPedidos([]);
             setPagina(1);
             setCarregando(false);
@@ -54,10 +69,14 @@ function ConsultarPedido({
         setCarregando(true);
 
         try {
-            const dados = await consultarPedidos({ inicio: de, fim: ate });
+            const dados = await consultarPedidos({
+                inicio: de,
+                fim: ate
+            });
 
             const filtrados = dados.filter((pedido) => {
-                const dia = pedido.dataPrevista?.slice(0, 10) ?? "";
+                const dia =
+                    pedido.dataPrevista?.slice(0, 10) ?? "";
 
                 return (
                     (!de || (dia && dia >= de)) &&
@@ -67,18 +86,25 @@ function ConsultarPedido({
 
             setPedidos(filtrados);
             setPagina(1);
+
         } catch (e) {
             setPedidos([]);
-            setErro(e.message || "Não foi possível carregar os pedidos.");
+
+            setErro(
+                e.message ||
+                "Não foi possível carregar os pedidos."
+            );
+
         } finally {
             setCarregando(false);
         }
     }
 
+    // Carrega os pedidos e os clientes.
     useEffect(() => {
-        buscar("", "");
-
         let cancelado = false;
+
+        buscar("", "");
 
         buscarClientes("")
             .then((lista) => {
@@ -103,8 +129,18 @@ function ConsultarPedido({
         };
     }, []);
 
+    // RF009: cancela somente pedidos com status PENDENTE.
     async function confirmarCancelamento() {
         if (!aCancelar) return;
+
+        if (aCancelar.statusPedido !== "PENDENTE") {
+            setErro(
+                "Somente pedidos pendentes podem ser cancelados."
+            );
+
+            setACancelar(null);
+            return;
+        }
 
         setCancelando(true);
         setAviso("");
@@ -118,7 +154,10 @@ function ConsultarPedido({
             setPedidos((anteriores) =>
                 anteriores.map((pedido) =>
                     pedido.id === aCancelar.id
-                        ? { ...pedido, statusPedido: "CANCELADO" }
+                        ? {
+                            ...pedido,
+                            statusPedido: "CANCELADO"
+                        }
                         : pedido
                 )
             );
@@ -128,13 +167,19 @@ function ConsultarPedido({
             );
 
             setACancelar(null);
+
         } catch (e) {
-            setErro(e.message || "Não foi possível cancelar o pedido.");
+            setErro(
+                e.message ||
+                "Não foi possível cancelar o pedido."
+            );
+
         } finally {
             setCancelando(false);
         }
     }
 
+    // Aplica os filtros rápidos de período.
     function aplicarPeriodo(tipo) {
         const hoje = new Date();
         const dataFim = paraISO(hoje);
@@ -149,8 +194,10 @@ function ConsultarPedido({
 
         if (tipo === "semana") {
             dataInicio.setDate(hoje.getDate() - 6);
+
         } else if (tipo === "mes") {
             dataInicio.setDate(1);
+
         } else if (tipo === "30dias") {
             dataInicio.setDate(hoje.getDate() - 29);
         }
@@ -159,15 +206,18 @@ function ConsultarPedido({
 
         setInicio(inicioISO);
         setFim(dataFim);
+
         buscar(inicioISO, dataFim);
     }
 
+    // Limpa os filtros.
     function limparFiltros() {
         setInicio("");
         setFim("");
         buscar("", "");
     }
 
+    // Paginação.
     const totalPaginas = Math.max(
         1,
         Math.ceil(pedidos.length / POR_PAGINA)
@@ -178,6 +228,7 @@ function ConsultarPedido({
         pagina * POR_PAGINA
     );
 
+    // Quantidade de pedidos ainda não finalizados.
     const pedidosPendentes = pedidos.filter((pedido) =>
         estaPendente(pedido.statusPedido)
     ).length;
@@ -186,73 +237,120 @@ function ConsultarPedido({
         ? 0
         : (pagina - 1) * POR_PAGINA + 1;
 
-    const ultimo = Math.min(pagina * POR_PAGINA, pedidos.length);
+    const ultimo = Math.min(
+        pagina * POR_PAGINA,
+        pedidos.length
+    );
 
     return (
         <div className="consultar-pedido-container">
 
             <main className="consultar-pedido-main">
+
                 <div className="consultar-pedido-titulo">
                     <h1>Consultar Pedidos</h1>
-                    <p>Consulte e acompanhe os pedidos cadastrados.</p>
+
+                    <p>
+                        Consulte e acompanhe os pedidos cadastrados.
+                    </p>
                 </div>
 
+                {/* FILTROS */}
                 <section className="filtros-pedidos">
+
                     <div className="filtro-data">
-                        <label htmlFor="data-inicio">Data inicial</label>
+                        <label htmlFor="data-inicio">
+                            Data inicial
+                        </label>
+
                         <input
                             id="data-inicio"
                             type="date"
                             value={inicio}
-                            onChange={(e) => setInicio(e.target.value)}
+                            onChange={(e) =>
+                                setInicio(e.target.value)
+                            }
                         />
                     </div>
 
                     <div className="filtro-data">
-                        <label htmlFor="data-fim">Data final</label>
+                        <label htmlFor="data-fim">
+                            Data final
+                        </label>
+
                         <input
                             id="data-fim"
                             type="date"
                             value={fim}
-                            onChange={(e) => setFim(e.target.value)}
+                            onChange={(e) =>
+                                setFim(e.target.value)
+                            }
                         />
                     </div>
 
-                    <button onClick={() => buscar()}>
+                    <button
+                        type="button"
+                        onClick={() => buscar()}
+                    >
                         Buscar
                     </button>
 
-                    <button onClick={limparFiltros}>
+                    <button
+                        type="button"
+                        onClick={limparFiltros}
+                    >
                         Limpar
                     </button>
 
+                    {/* FILTROS RÁPIDOS */}
                     <div className="filtros-rapidos">
-                        <button onClick={() => aplicarPeriodo("hoje")}>
+
+                        <button
+                            type="button"
+                            onClick={() => aplicarPeriodo("hoje")}
+                        >
                             Hoje
                         </button>
 
-                        <button onClick={() => aplicarPeriodo("semana")}>
+                        <button
+                            type="button"
+                            onClick={() => aplicarPeriodo("semana")}
+                        >
                             Últimos 7 dias
                         </button>
 
-                        <button onClick={() => aplicarPeriodo("mes")}>
+                        <button
+                            type="button"
+                            onClick={() => aplicarPeriodo("mes")}
+                        >
                             Este mês
                         </button>
 
-                        <button onClick={() => aplicarPeriodo("30dias")}>
+                        <button
+                            type="button"
+                            onClick={() => aplicarPeriodo("30dias")}
+                        >
                             Últimos 30 dias
                         </button>
+
                     </div>
                 </section>
 
+                {/* MENSAGENS */}
                 {aviso && (
-                    <p className="pedido-estado" role="status">
+                    <p
+                        className="pedido-estado"
+                        role="status"
+                    >
                         {aviso}
                     </p>
                 )}
 
                 {erro && (
-                    <div className="pedido-estado" role="alert">
+                    <div
+                        className="pedido-estado"
+                        role="alert"
+                    >
                         <p>{erro}</p>
 
                         <button
@@ -264,7 +362,9 @@ function ConsultarPedido({
                     </div>
                 )}
 
+                {/* RESUMO */}
                 <section className="resumo-pedidos">
+
                     <div>
                         <span>Total de pedidos</span>
                         <strong>{pedidos.length}</strong>
@@ -279,9 +379,12 @@ function ConsultarPedido({
                         <span>Pedidos pendentes</span>
                         <strong>{pedidosPendentes}</strong>
                     </div>
+
                 </section>
 
+                {/* TABELA */}
                 <section className="tabela-pedidos">
+
                     <div className="tabela-pedidos-header">
                         <div>#</div>
                         <div>Cliente</div>
@@ -293,16 +396,24 @@ function ConsultarPedido({
                     </div>
 
                     {carregando && (
-                        <p className="pedido-estado" role="status">
+                        <p
+                            className="pedido-estado"
+                            role="status"
+                        >
                             Carregando pedidos...
                         </p>
                     )}
 
-                    {!carregando && !erro && pedidos.length === 0 && (
-                        <p className="pedido-estado" role="status">
-                            Nenhum pedido encontrado para esse período.
-                        </p>
-                    )}
+                    {!carregando &&
+                        !erro &&
+                        pedidos.length === 0 && (
+                            <p
+                                className="pedido-estado"
+                                role="status"
+                            >
+                                Nenhum pedido encontrado para esse período.
+                            </p>
+                        )}
 
                     {!carregando &&
                         !erro &&
@@ -342,6 +453,8 @@ function ConsultarPedido({
                                 </div>
 
                                 <div className="acoes-pedido">
+
+                                    {/* VISUALIZAR */}
                                     <button
                                         type="button"
                                         className="botao-visualizar"
@@ -359,53 +472,74 @@ function ConsultarPedido({
                                         👁
                                     </button>
 
-                                    {estaPendente(pedido.statusPedido) && (
+                                    {/* CANCELAR SOMENTE SE PENDENTE */}
+                                    {pedido.statusPedido === "PENDENTE" && (
                                         <button
                                             type="button"
                                             className="botao-excluir"
                                             title="Cancelar pedido"
-                                            onClick={() => setACancelar(pedido)}
+                                            onClick={() =>
+                                                setACancelar(pedido)
+                                            }
                                         >
                                             🗑
                                         </button>
                                     )}
+
                                 </div>
                             </div>
                         ))}
+
                 </section>
 
-                {!carregando && !erro && pedidos.length > 0 && (
-                    <footer className="paginacao-pedidos">
-                        <span>
-                            Mostrando {primeiro}–{ultimo} de {pedidos.length} pedidos
-                        </span>
-
-                        <div>
-                            <button
-                                disabled={pagina <= 1}
-                                onClick={() => setPagina((atual) => atual - 1)}
-                            >
-                                Anterior
-                            </button>
+                {/* PAGINAÇÃO */}
+                {!carregando &&
+                    !erro &&
+                    pedidos.length > 0 && (
+                        <footer className="paginacao-pedidos">
 
                             <span>
-                                Página {pagina} de {totalPaginas}
+                                Mostrando {primeiro}–{ultimo} de{" "}
+                                {pedidos.length} pedidos
                             </span>
 
-                            <button
-                                disabled={pagina >= totalPaginas}
-                                onClick={() => setPagina((atual) => atual + 1)}
-                            >
-                                Próxima
-                            </button>
-                        </div>
-                    </footer>
-                )}
+                            <div>
+                                <button
+                                    type="button"
+                                    disabled={pagina <= 1}
+                                    onClick={() =>
+                                        setPagina((atual) => atual - 1)
+                                    }
+                                >
+                                    Anterior
+                                </button>
+
+                                <span>
+                                    Página {pagina} de {totalPaginas}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    disabled={pagina >= totalPaginas}
+                                    onClick={() =>
+                                        setPagina((atual) => atual + 1)
+                                    }
+                                >
+                                    Próxima
+                                </button>
+                            </div>
+
+                        </footer>
+                    )}
+
             </main>
 
+            {/* MODAL DE CANCELAMENTO */}
             {aCancelar && (
                 <div className="modal-fundo">
+
                     <div className="modal-cancelar-pedido">
+
                         <h2>Cancelar pedido</h2>
 
                         <p>
@@ -421,6 +555,7 @@ function ConsultarPedido({
                         </p>
 
                         <div className="modal-acoes">
+
                             <button
                                 type="button"
                                 onClick={() => setACancelar(null)}
@@ -438,10 +573,13 @@ function ConsultarPedido({
                                     ? "Cancelando..."
                                     : "Confirmar cancelamento"}
                             </button>
+
                         </div>
+
                     </div>
                 </div>
             )}
+
         </div>
     );
 }
