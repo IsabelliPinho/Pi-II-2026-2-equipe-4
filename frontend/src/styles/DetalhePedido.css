@@ -1,3 +1,4 @@
+
 * {
     box-sizing: border-box;
 }
@@ -10,7 +11,6 @@
     color: #111111;
 }
 
-
 /* =========================
    CABEÇALHO
 ========================= */
@@ -18,24 +18,18 @@
 .detalhe-pedido-header {
     width: 100%;
     height: 50px;
-
     background-color: #5b292b;
-
     display: flex;
     align-items: center;
-
     position: relative;
 }
-
 
 /* LOGO */
 
 .detalhe-logo {
     width: 50px;
     height: 50px;
-
     background-color: #ffffff;
-
     display: flex;
     align-items: center;
     justify-content: center;
@@ -44,11 +38,8 @@
 .detalhe-logo-circulo {
     width: 43px;
     height: 43px;
-
     background-color: #5b292b;
-
     border-radius: 50%;
-
     display: flex;
     align-items: center;
     justify-content: center;
@@ -56,41 +47,30 @@
 
 .detalhe-logo-circulo span {
     color: #ffffff;
-
     font-size: 12px;
     font-weight: bold;
 }
-
 
 /* MENU */
 
 .detalhe-menu {
     height: 100%;
-
     display: flex;
     align-items: center;
     justify-content: center;
-
     gap: 30px;
-
     flex: 1;
 }
 
 .detalhe-menu button {
     height: 100%;
-
     padding: 0;
-
     border: none;
     background: transparent;
-
     color: #ffffff;
-
     font-size: 12px;
     font-weight: 600;
-
     cursor: pointer;
-
     white-space: nowrap;
 }
 
@@ -102,51 +82,39 @@
     font-weight: 700;
 }
 
-
 /* NOTIFICAÇÃO */
 
 .detalhe-notificacao {
     width: 45px;
     height: 50px;
-
     border: none;
     background: transparent;
-
     color: #ffca28;
-
     display: flex;
     align-items: center;
     justify-content: center;
-
     cursor: pointer;
 }
 
 .detalhe-notificacao svg {
     width: 28px;
     height: 28px;
-
     fill: #ffca28;
     stroke: #ffca28;
 }
-
 
 /* FECHAR */
 
 .detalhe-fechar {
     width: 45px;
     height: 50px;
-
     border: none;
     background: transparent;
-
     color: #ffffff;
-
     display: flex;
     align-items: center;
     justify-content: flex-start;
-
     cursor: pointer;
-
     margin-left: auto;
 }
 
@@ -155,7 +123,6 @@
     height: 20px;
 }
 
-
 /* =========================
    CONTEÚDO
 ========================= */
@@ -163,62 +130,46 @@
 .detalhe-pedido-main {
     width: 100%;
     max-width: 770px;
-
     margin: 0 auto;
-
     padding-top: 35px;
-
+    padding-bottom: 45px;
     position: relative;
 }
 
-
 /* TÍTULO */
 
-.detalhe-pedido-main h1 {
+.detalhe-pedido-main > h1 {
     margin: 0;
-
     text-align: center;
-
     color: #5b292b;
-
     font-size: 16px;
     font-weight: 700;
 }
-
 
 /* PEDIDO */
 
 .titulo-pedido {
     margin-top: 29px;
-
     margin-left: -68px;
-
     font-size: 15px;
     font-weight: 500;
 }
-
 
 /* BOTÃO EDITAR */
 
 .botao-editar-pedido {
     position: absolute;
-
     top: 64px;
     right: -1px;
-
     width: 126px;
-    height: 38px;
-
+    min-height: 38px;
+    padding: 8px;
     border: 1px solid #777777;
     border-radius: 6px;
-
     background-color: #b5f3f5;
-
     color: #5b292b;
-
     font-size: 12px;
     font-weight: 700;
-
     cursor: pointer;
 }
 
@@ -226,6 +177,129 @@
     background-color: #9de9eb;
 }
 
+.botao-editar-pedido:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================
+   FORMULÁRIO DE EDIÇÃO
+========================= */
+
+.formulario-edicao {
+    width: 100%;
+    height: auto;
+    margin-top: 25px;
+    padding: 20px;
+}
+
+.formulario-edicao h2 {
+    margin-bottom: 18px;
+    font-size: 14px;
+    color: #5b292b;
+}
+
+.campo-edicao {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.campo-edicao label {
+    color: #5b292b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.campo-edicao input,
+.campo-edicao select {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #b99a9d;
+    border-radius: 5px;
+    background-color: #ffffff;
+    color: #222222;
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+}
+
+.campo-edicao input:focus,
+.campo-edicao select:focus {
+    outline: 2px solid #e39aaf;
+    border-color: #5b292b;
+}
+
+.acoes-edicao {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.botao-salvar-edicao,
+.botao-cancelar-edicao {
+    min-width: 145px;
+    min-height: 38px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.botao-salvar-edicao {
+    background-color: #5b292b;
+    color: #ffffff;
+}
+
+.botao-salvar-edicao:hover {
+    background-color: #472022;
+}
+
+.botao-cancelar-edicao {
+    background-color: #dddddd;
+    color: #333333;
+}
+
+.botao-cancelar-edicao:hover {
+    background-color: #cccccc;
+}
+
+.botao-salvar-edicao:disabled,
+.botao-cancelar-edicao:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* MENSAGENS */
+
+.detalhe-estado {
+    padding: 14px;
+    text-align: center;
+    color: #5b292b;
+}
+
+.detalhe-erro {
+    margin: 10px 0;
+    color: #b42318;
+    font-size: 13px;
+}
+
+.detalhe-aviso {
+    margin: 15px 0;
+    padding: 10px;
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+.detalhe-sucesso {
+    background-color: #e8f5e9;
+    color: #236b2c;
+}
 
 /* =========================
    LINHAS DE CARDS
@@ -233,16 +307,11 @@
 
 .linha-cards {
     width: 100%;
-
     display: flex;
-
     justify-content: space-between;
-
     gap: 59px;
-
     margin-top: 24px;
 }
-
 
 /* =========================
    CARDS
@@ -250,23 +319,17 @@
 
 .card-detalhe {
     background-color: #f1cfd5;
-
     border-radius: 6px;
-
     padding: 10px;
-
     color: #111111;
 }
 
 .card-detalhe h2 {
     margin: 0 0 7px;
-
     color: #765457;
-
     font-size: 11px;
     font-weight: 700;
 }
-
 
 /* =========================
    CLIENTE
@@ -279,15 +342,12 @@
 
 .cliente-conteudo {
     display: flex;
-
     align-items: center;
-
     justify-content: space-between;
 }
 
 .cliente-informacoes p {
     margin: 0 0 5px 13px;
-
     font-size: 11px;
     line-height: 1;
 }
@@ -295,26 +355,19 @@
 .botao-ver-cliente {
     width: 92px;
     height: 35px;
-
     margin-right: 18px;
-
     border: none;
     border-radius: 6px;
-
     background-color: #5b292b;
-
     color: #ffffff;
-
     font-size: 11px;
     font-weight: 700;
-
     cursor: pointer;
 }
 
 .botao-ver-cliente:hover {
     background-color: #472022;
 }
-
 
 /* =========================
    STATUS
@@ -327,16 +380,13 @@
 
 .status-conteudo {
     display: flex;
-
     justify-content: space-between;
-
     padding: 0 14px;
 }
 
 .status-esquerda p,
 .status-direita p {
     margin: 0 0 9px;
-
     font-size: 11px;
 }
 
@@ -344,6 +394,15 @@
     color: #d62828 !important;
 }
 
+.card-status .status-entregue {
+    color: #1e6b1e;
+    font-weight: bold;
+}
+
+.card-status .status-cancelado {
+    color: #777777;
+    font-weight: bold;
+}
 
 /* =========================
    DESCRIÇÃO
@@ -351,7 +410,8 @@
 
 .card-descricao {
     width: 289px;
-    height: 131px;
+    min-height: 131px;
+    height: auto;
 }
 
 .descricao-conteudo {
@@ -360,10 +420,8 @@
 
 .descricao-conteudo p {
     margin: 0 0 7px;
-
     font-size: 11px;
 }
-
 
 /* =========================
    OBSERVAÇÕES
@@ -371,28 +429,24 @@
 
 .card-observacoes {
     width: 289px;
-    height: 131px;
+    min-height: 131px;
+    height: auto;
 }
 
 .observacoes-conteudo {
     width: 100%;
-    height: 90px;
-
+    min-height: 90px;
     display: flex;
     flex-direction: column;
-
     justify-content: center;
     align-items: center;
-
     text-align: center;
 }
 
 .observacoes-conteudo p {
     margin: 0 0 3px;
-
     font-size: 11px;
 }
-
 
 /* =========================
    TIPO
@@ -400,10 +454,9 @@
 
 .card-tipo {
     width: 222px;
-    height: 98px;
-
+    min-height: 98px;
+    height: auto;
     margin-top: 20px;
-
     margin-left: 38px;
 }
 
@@ -413,7 +466,6 @@
 
 .card-tipo p {
     margin: 0 0 13px 7px;
-
     font-size: 11px;
 }
 
@@ -421,13 +473,11 @@
     font-weight: 700;
 }
 
-
 /* =========================
    RESPONSIVIDADE
 ========================= */
 
 @media (max-width: 900px) {
-
     .detalhe-menu {
         gap: 15px;
     }
@@ -438,16 +488,20 @@
 
     .detalhe-pedido-main {
         max-width: 700px;
+        padding-left: 15px;
+        padding-right: 15px;
     }
 
     .titulo-pedido {
         margin-left: 0;
     }
+
+    .linha-cards {
+        gap: 20px;
+    }
 }
 
-
 @media (max-width: 750px) {
-
     .detalhe-pedido-header {
         height: auto;
         min-height: 50px;
@@ -477,7 +531,7 @@
     .card-descricao,
     .card-observacoes {
         width: 100%;
-        max-width: 289px;
+        max-width: 400px;
     }
 
     .card-tipo {
@@ -492,26 +546,19 @@
     .botao-editar-pedido {
         position: static;
         display: block;
-
         margin: 15px 0 20px auto;
     }
-}
 
+    .formulario-edicao {
+        margin-top: 15px;
+    }
 
-/* INTEGRAÇÃO COM A API */
+    .acoes-edicao {
+        flex-direction: column;
+    }
 
-.detalhe-estado {
-    padding: 14px;
-    text-align: center;
-    color: #5B292B;
-}
-
-.card-status .status-entregue {
-    color: #1E6B1E;
-    font-weight: bold;
-}
-
-.card-status .status-cancelado {
-    color: #777777;
-    font-weight: bold;
+    .botao-salvar-edicao,
+    .botao-cancelar-edicao {
+        width: 100%;
+    }
 }
