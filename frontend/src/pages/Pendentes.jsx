@@ -1,12 +1,16 @@
+
 import { useEffect, useState } from "react";
 import "../styles/Pendentes.css";
+
 import {
     atualizarPedido,
+    buscarAgenda,
     buscarClientes,
     buscarPedido,
     consultarPedidos,
     listarProdutos
 } from "../services/api";
+
 import {
     STATUS,
     STATUS_ATENDIDO,
@@ -17,12 +21,39 @@ import {
     rotuloPrazo
 } from "../utils/Pedidos";
 
-function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
+// Retorna a data atual no formato YYYY-MM-DD, usando o horário local.
+function dataAtual() {
+    const hoje = new Date();
+    const ano = hoje.getFullYear();
+    const mes = String(hoje.getMonth() + 1).padStart(2, "0");
+    const dia = String(hoje.getDate()).padStart(2, "0");
 
+    return `${ano}-${mes}-${dia}`;
+}
+
+// Aceita uma lista direta ou uma lista dentro de um objeto de resposta.
+function extrairPedidos(resposta) {
+    if (Array.isArray(resposta)) return resposta;
+    if (Array.isArray(resposta?.pedidos)) return resposta.pedidos;
+    if (Array.isArray(resposta?.dados)) return resposta.dados;
+    if (Array.isArray(resposta?.data)) return resposta.data;
+    if (Array.isArray(resposta?.content)) return resposta.content;
+
+    return [];
+}
+
+function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
     const [pedidos, setPedidos] = useState([]);
+    const [pedidosAgenda, setPedidosAgenda] = useState([]);
+
+    const [dataSelecionada, setDataSelecionada] = useState(dataAtual());
+
     const [carregando, setCarregando] = useState(true);
+    const [carregandoAgenda, setCarregandoAgenda] = useState(true);
+
     const [erro, setErro] = useState("");
-    const [aviso, setAviso] = useState(null); // { tipo: "sucesso" | "erro", texto }
+    const [erroAgenda, setErroAgenda] = useState("");
+    const [aviso, setAviso] = useState(null);
 
     const [clientesPorId, setClientesPorId] = useState({});
     const [produtosPorId, setProdutosPorId] = useState({});
@@ -32,7 +63,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
     const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
     const [marcando, setMarcando] = useState(false);
 
-    // RF007: pedidos ainda não atendidos, do prazo mais próximo ao mais distante
+    // RF007: consulta os pedidos pendentes.
     useEffect(() => {
         consultarPedidos()
             .then((dados) =>
@@ -40,35 +71,81 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                     dados
                         .filter((p) => estaPendente(p.statusPedido))
                         .sort((a, b) =>
-                            (a.dataPrevista ?? "").localeCompare(b.dataPrevista ?? "")
+                            (a.dataPrevista ?? "").localeCompare(
+                                b.dataPrevista ?? ""
+                            )
                         )
                 )
             )
             .catch((e) => setErro(e.message))
             .finally(() => setCarregando(false));
 
-        // nomes/telefones e produtos para montar o painel de detalhes
+        // Carrega os clientes para apresentar os nomes.
         buscarClientes("")
             .then((lista) => {
                 const mapa = {};
+
                 lista.forEach((c) => {
                     mapa[c.id] = c;
                 });
+
                 setClientesPorId(mapa);
             })
             .catch(() => {});
 
+        // Carrega os produtos para montar os detalhes do pedido.
         listarProdutos()
             .then((lista) => {
                 const mapa = {};
+
                 lista.forEach((p) => {
                     mapa[p.id ?? p.idProduto] = p.nome;
                 });
+
                 setProdutosPorId(mapa);
             })
             .catch(() => {});
     }, []);
 
+    // RF006: consulta a agenda sempre que a data selecionada mudar.
+    useEffect(() => {
+        if (!dataSelecionada) {
+            setPedidosAgenda([]);
+            setCarregandoAgenda(false);
+            return;
+        }
+
+        let ativo = true;
+
+        setCarregandoAgenda(true);
+        setErroAgenda("");
+        setAviso(null);
+
+        buscarAgenda(dataSelecionada)
+            .then((resposta) => {
+                if (ativo) {
+                    setPedidosAgenda(extrairPedidos(resposta));
+                }
+            })
+            .catch((e) => {
+                if (ativo) {
+                    setPedidosAgenda([]);
+                    setErroAgenda(e.message);
+                }
+            })
+            .finally(() => {
+                if (ativo) {
+                    setCarregandoAgenda(false);
+                }
+            });
+
+        // Evita atualizar a tela com uma resposta de uma data anterior.
+        return () => {
+            ativo = false;
+        };
+    }, [dataSelecionada]);
+
+    // Seleciona um pedido e consulta seus detalhes.
     function selecionar(id) {
         setSelecionadoId(id);
         setDetalhe(null);
@@ -77,50 +154,99 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
 
         buscarPedido(id)
             .then(setDetalhe)
-            .catch((e) => setAviso({ tipo: "erro", texto: e.message }))
+            .catch((e) =>
+                setAviso({
+                    tipo: "erro",
+                    texto: e.message
+                })
+            )
             .finally(() => setCarregandoDetalhe(false));
     }
 
-    // RF007 (fluxo 5 e 6): atendido = ENTREGUE no banco; remove da lista
+    // RF007: marca o pedido como atendido.
     async function marcarAtendido() {
+        if (!selecionadoId || detalhe?.statusPedido !== "PENDENTE") return;
+
         setMarcando(true);
+
         try {
-            await atualizarPedido(selecionadoId, { statusPedido: STATUS_ATENDIDO });
-            setPedidos((atual) => atual.filter((p) => p.id !== selecionadoId));
+            await atualizarPedido(selecionadoId, {
+                statusPedido: STATUS_ATENDIDO
+            });
+
+            // Remove o pedido da relação de pendentes.
+            setPedidos((atual) =>
+                atual.filter((p) => p.id !== selecionadoId)
+            );
+
+            // Atualiza o status na agenda sem remover o pedido do dia.
+            setPedidosAgenda((atual) =>
+                atual.map((p) =>
+                    p.id === selecionadoId
+                        ? { ...p, statusPedido: STATUS_ATENDIDO }
+                        : p
+                )
+            );
+
+            setDetalhe((atual) =>
+                atual
+                    ? { ...atual, statusPedido: STATUS_ATENDIDO }
+                    : atual
+            );
+
             setAviso({
                 tipo: "sucesso",
-                texto: `Pedido ${String(selecionadoId).padStart(3, "0")} marcado como entregue.`
+                texto: `Pedido ${String(selecionadoId).padStart(3, "0")} marcado como atendido.`
             });
-            setSelecionadoId(null);
-            setDetalhe(null);
         } catch (e) {
-            setAviso({ tipo: "erro", texto: e.message });
+            setAviso({
+                tipo: "erro",
+                texto: e.message
+            });
         } finally {
             setMarcando(false);
         }
     }
 
-    const urgentes = pedidos.filter(
-        (p) => p.dataPrevista && diasAte(p.dataPrevista) <= 2
-    ).length;
-    const proxima = pedidos[0]?.dataPrevista ? formatarDia(pedidos[0].dataPrevista) : "—";
+    // Conta pedidos atrasados ou com prazo de até dois dias.
+    const urgentes = pedidos.filter((p) => {
+        if (!p.dataPrevista) return false;
 
-    // painel de detalhes
-    const cliente = detalhe ? clientesPorId[detalhe.idCliente] : null;
+        const dias = diasAte(p.dataPrevista);
 
+        return dias !== null && dias <= 2;
+    }).length;
+
+    const proxima = pedidos[0]?.dataPrevista
+        ? formatarDia(pedidos[0].dataPrevista)
+        : "—";
+
+    // Dados do cliente selecionado.
+    const cliente = detalhe
+        ? clientesPorId[detalhe.idCliente]
+        : null;
+
+    // Monta a descrição dos itens do pedido.
     const textoPedido = detalhe?.itens
         ?.map((item) => {
-            const nome = produtosPorId[item.idProduto] ?? `Produto ${item.idProduto}`;
+            const nome =
+                produtosPorId[item.idProduto] ??
+                `Produto ${item.idProduto}`;
+
             const extras = [
                 item.peso ? `${item.peso} kg` : null,
                 item.tipoMassa ? `massa: ${item.tipoMassa}` : null,
                 item.tipoRecheio ? `recheio: ${item.tipoRecheio}` : null,
                 item.tema ? `tema: ${item.tema}` : null
             ].filter(Boolean);
-            return `${item.quantidade}x ${nome}${extras.length ? " — " + extras.join(", ") : ""}`;
+
+            return `${item.quantidade}x ${nome}${
+                extras.length ? " — " + extras.join(", ") : ""
+            }`;
         })
         .join("\n");
 
+    // Monta as informações de entrega ou retirada.
     const textoEntrega = detalhe
         ? detalhe.formaEntrega === "ENTREGA"
             ? `${formatarData(detalhe.dataPrevista)} · Entrega: ${[
@@ -135,27 +261,26 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
 
     return (
         <div className="pendentes-container">
-
-
             <main className="pendentes-main">
 
-                {/* LISTA */}
+                {/* LISTA DE PEDIDOS E AGENDA */}
                 <section className="pendentes-esquerda">
-
                     <h1>Pedidos Pendentes</h1>
 
                     {aviso && (
-                        <p className={`aviso-pendentes aviso-${aviso.tipo}`} role="status">
+                        <p
+                            className={`aviso-pendentes aviso-${aviso.tipo}`}
+                            role="status"
+                        >
                             {aviso.texto}
                         </p>
                     )}
 
+                    {/* RESUMO */}
                     <div className="resumo-pendentes">
-
                         <h2>Resumo</h2>
 
                         <div className="resumo-cards">
-
                             <div className="resumo-card">
                                 <span>Pendentes</span>
                                 <strong>{pedidos.length}</strong>
@@ -167,16 +292,37 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                             </div>
 
                             <div className="resumo-card resumo-entrega">
-                                <span>Prox. Entrega</span>
+                                <span>Próx. Entrega</span>
                                 <strong>{proxima}</strong>
                             </div>
-
                         </div>
-
                     </div>
 
-                    <div className="tabela-pendentes">
+                    {/* SELETOR DE DATA DA AGENDA */}
+                    <div className="campo-detalhe">
+                        <label htmlFor="data-agenda">
+                            Consultar agenda por data
+                        </label>
 
+                        <input
+                            id="data-agenda"
+                            type="date"
+                            value={dataSelecionada}
+                            onChange={(e) =>
+                                setDataSelecionada(e.target.value)
+                            }
+                        />
+                    </div>
+
+                    <h2>
+                        Pedidos do dia{" "}
+                        {dataSelecionada
+                            ? formatarData(dataSelecionada)
+                            : ""}
+                    </h2>
+
+                    {/* TABELA DA AGENDA */}
+                    <div className="tabela-pendentes">
                         <div className="tabela-pendentes-header">
                             <div>#</div>
                             <div>Cliente</div>
@@ -185,79 +331,134 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                             <div>Prazo</div>
                         </div>
 
-                        {carregando && <p className="estado-pendentes">Carregando...</p>}
-
-                        {!carregando && erro && <p className="estado-pendentes">{erro}</p>}
-
-                        {!carregando && !erro && pedidos.length === 0 && (
+                        {carregandoAgenda && (
                             <p className="estado-pendentes">
-                                Não há pedidos pendentes no momento.
+                                Carregando agenda...
                             </p>
                         )}
 
-                        {!carregando && !erro && pedidos.map((pedido) => {
-                            const dias = pedido.dataPrevista ? diasAte(pedido.dataPrevista) : null;
-                            const rotulo = dias === null ? "" : rotuloPrazo(dias);
+                        {!carregandoAgenda && erroAgenda && (
+                            <p className="estado-pendentes">
+                                {erroAgenda}
+                            </p>
+                        )}
 
-                            return (
-                                <div
-                                    className={
-                                        "linha-pendente" +
-                                        (pedido.id === selecionadoId ? " linha-selecionada" : "")
-                                    }
-                                    key={pedido.id}
-                                    onClick={() => selecionar(pedido.id)}
-                                >
-                                    <div>{String(pedido.id).padStart(3, "0")}</div>
+                        {!carregandoAgenda &&
+                            !erroAgenda &&
+                            pedidosAgenda.length === 0 && (
+                                <p className="estado-pendentes">
+                                    Não há pedidos para esta data.
+                                </p>
+                            )}
 
-                                    <div>
-                                        {pedido.nomeCliente ??
-                                            clientesPorId[pedido.idCliente]?.nome ??
-                                            "—"}
+                        {!carregandoAgenda &&
+                            !erroAgenda &&
+                            pedidosAgenda.map((pedido) => {
+                                const dataPedido =
+                                    pedido.dataPrevista ?? dataSelecionada;
+
+                                const dias = dataPedido
+                                    ? diasAte(dataPedido)
+                                    : null;
+
+                                const rotulo =
+                                    dias === null
+                                        ? ""
+                                        : rotuloPrazo(dias);
+
+                                return (
+                                    <div
+                                        className={
+                                            "linha-pendente" +
+                                            (pedido.id === selecionadoId
+                                                ? " linha-selecionada"
+                                                : "")
+                                        }
+                                        key={pedido.id}
+                                        onClick={() => selecionar(pedido.id)}
+                                    >
+                                        <div>
+                                            {String(pedido.id).padStart(3, "0")}
+                                        </div>
+
+                                        <div>
+                                            {pedido.nomeCliente ??
+                                                clientesPorId[pedido.idCliente]?.nome ??
+                                                "—"}
+                                        </div>
+
+                                        <div>
+                                            {STATUS[pedido.statusPedido]?.rotulo ??
+                                                pedido.statusPedido ??
+                                                "—"}
+                                        </div>
+
+                                        <div>
+                                            {formatarDia(dataPedido)}
+                                        </div>
+
+                                        <div className="prazo-pedido">
+                                            {rotulo ? (
+                                                <span className="prazo-urgente">
+                                                    {rotulo}
+                                                </span>
+                                            ) : (
+                                                <span>
+                                                    {dias === null
+                                                        ? "—"
+                                                        : `em ${dias} dias`}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
-
-                                    <div>
-                                        {STATUS[pedido.statusPedido]?.rotulo ??
-                                            pedido.statusPedido ??
-                                            "—"}
-                                    </div>
-
-                                    <div>{formatarDia(pedido.dataPrevista)}</div>
-
-                                    <div className="prazo-pedido">
-                                        {rotulo ? (
-                                            <span className="prazo-urgente">{rotulo}</span>
-                                        ) : (
-                                            <span>{dias === null ? "—" : `em ${dias} dias`}</span>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
-
+                                );
+                            })}
                     </div>
 
+                    {/* ERRO DA LISTA GERAL DE PENDENTES */}
+                    {erro && (
+                        <p className="estado-pendentes">
+                            Não foi possível carregar os pedidos pendentes: {erro}
+                        </p>
+                    )}
                 </section>
 
-                {/* DETALHES */}
+                {/* DETALHES DO PEDIDO */}
                 <section className="detalhes-pendente">
-
                     <h1>Detalhes</h1>
 
                     {!selecionadoId && (
-                        <p className="estado-pendentes">Selecione um pedido na lista.</p>
+                        <p className="estado-pendentes">
+                            Selecione um pedido na agenda.
+                        </p>
                     )}
 
-                    {carregandoDetalhe && <p className="estado-pendentes">Carregando...</p>}
+                    {carregandoDetalhe && (
+                        <p className="estado-pendentes">
+                            Carregando...
+                        </p>
+                    )}
 
                     <div className="campo-detalhe">
                         <label>Cliente</label>
-                        <input type="text" readOnly value={cliente?.nome ?? ""} />
+                        <input
+                            type="text"
+                            readOnly
+                            value={cliente?.nome ?? ""}
+                        />
                     </div>
 
                     <div className="campo-detalhe">
                         <label>Telefone</label>
-                        <input type="text" readOnly value={cliente?.telefones?.[0] ?? ""} />
+                        <input
+                            type="text"
+                            readOnly
+                            value={
+                                cliente?.telefones?.[0] ??
+                                cliente?.telefone ??
+                                ""
+                            }
+                        />
                     </div>
 
                     <div className="campo-detalhe">
@@ -265,37 +466,63 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                         <input
                             type="text"
                             readOnly
-                            value={detalhe?.dataPedido ? formatarData(detalhe.dataPedido) : ""}
+                            value={
+                                detalhe?.dataPedido
+                                    ? formatarData(detalhe.dataPedido)
+                                    : ""
+                            }
                         />
                     </div>
 
                     <div className="campo-detalhe">
                         <label>Entrega/Retirada</label>
-                        <input type="text" readOnly value={textoEntrega} />
+                        <input
+                            type="text"
+                            readOnly
+                            value={textoEntrega}
+                        />
                     </div>
 
                     <div className="campo-detalhe">
                         <label>Pedido</label>
-                        <textarea readOnly value={textoPedido ?? ""}></textarea>
+                        <textarea
+                            readOnly
+                            value={textoPedido ?? ""}
+                        />
                     </div>
 
                     <div className="campo-detalhe">
                         <label>Observações</label>
-                        <textarea className="campo-observacoes" readOnly></textarea>
+                        <textarea
+                            className="campo-observacoes"
+                            readOnly
+                            value={detalhe?.observacoes ?? ""}
+                        />
                     </div>
 
+                    {/* AÇÕES */}
                     <div className="acoes-detalhe">
-
                         <label className="marcar-atendida">
                             <input
                                 type="checkbox"
-                                checked={false}
-                                disabled={!detalhe || marcando}
+                                checked={
+                                    detalhe?.statusPedido === STATUS_ATENDIDO ||
+                                    detalhe?.statusPedido === "ENTREGUE"
+                                }
+                                disabled={
+                                    !detalhe ||
+                                    detalhe.statusPedido !== "PENDENTE" ||
+                                    marcando
+                                }
                                 onChange={marcarAtendido}
                             />
+
                             <span className="checkbox-personalizado"></span>
+
                             <span>
-                                {marcando ? "Salvando..." : "Marcar como entregue?"}
+                                {marcando
+                                    ? "Salvando..."
+                                    : "Marcar como atendido?"}
                             </span>
                         </label>
 
@@ -303,11 +530,14 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                             className="pendentes-botao"
                             disabled={!detalhe || detalhe.statusPedido !== "PENDENTE"}
                             title={
-                                detalhe && detalhe.statusPedido !== "PENDENTE"
+                                detalhe &&
+                                detalhe.statusPedido !== "PENDENTE"
                                     ? `Pedido já está ${detalhe.statusPedido}. Só PENDENTE pode ser aprovado.`
                                     : "Aprovar pedido"
                             }
-                            onClick={() => abrirAprovar?.(selecionadoId)}
+                            onClick={() =>
+                                abrirAprovar?.(selecionadoId)
+                            }
                         >
                             Aprovar
                         </button>
@@ -315,17 +545,15 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                         <button
                             className="pendentes-botao"
                             disabled={!detalhe}
-                            onClick={() => abrirDetalhe?.(selecionadoId)}
+                            onClick={() =>
+                                abrirDetalhe?.(selecionadoId)
+                            }
                         >
                             Editar
                         </button>
-
                     </div>
-
                 </section>
-
             </main>
-
         </div>
     );
 }

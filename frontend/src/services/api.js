@@ -1,3 +1,4 @@
+
 // Módulo único de chamadas ao backend
 
 import { obterToken, sessaoExpirou } from "./auth.js";
@@ -58,14 +59,20 @@ async function request(path, { semToken = false, headers, ...options } = {}) {
     return resposta.status === 204 ? null : resposta.json();
 }
 
-/* Autenticação - POST /auth/login { login, senha } -> { id, nome, login, perfis } (ainda sem token) */
+/* =========================================================
+   AUTENTICAÇÃO
+========================================================= */
+
+// POST /auth/login
 export const login = (usuario, senha) =>
     request("/auth/login", {
         method: "POST",
         semToken: true,
-        body: JSON.stringify({login: usuario, senha})
+        body: JSON.stringify({
+            login: usuario,
+            senha
+        })
     });
-
 
 /* =========================================================
    RECUPERAÇÃO DE SENHA
@@ -119,6 +126,11 @@ export const consultarPedidos = ({ status, inicio, fim } = {}) => {
     return request(`/pedidos/consulta${qs ? `?${qs}` : ""}`);
 };
 
+// RF006 - Consulta a agenda de pedidos por data
+// GET /agenda?data=YYYY-MM-DD
+export const buscarAgenda = (data) =>
+    request(`/agenda?data=${encodeURIComponent(data)}`);
+
 // RF003 - Busca pedido por ID
 export const buscarPedido = (id) =>
     request(`/pedidos/${id}`);
@@ -162,3 +174,4 @@ export const verificarEntrega = (endereco) =>
 
 // POST /auth/logout - revoga a sessão no servidor
 export const logout = () => request("/auth/logout", { method: "POST" });
+

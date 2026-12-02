@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 import { cadastrarPedido, logout } from "./services/api";
@@ -36,7 +37,7 @@ import EditarPedido from "./pages/EditarPedido";
 import BarraNavegacao from "./components/BarraNavegacao";
 
 function App() {
-    // Sempre inicia na tela de login
+    // Sempre inicia na tela de login.
     const [tela, setTela] = useState("login");
 
     const [avisoLogin, setAvisoLogin] = useState("");
@@ -47,7 +48,7 @@ function App() {
 
     const perfil = obterPerfil();
 
-    // Impede acesso a telas não permitidas para o perfil
+    // Impede acesso a telas não permitidas para o perfil.
     useEffect(() => {
         if (!estaAutenticado()) {
             if (tela !== "login" && tela !== "cadastro") {
@@ -62,7 +63,7 @@ function App() {
         }
     }, [tela]);
 
-    // Trata a expiração da sessão
+    // Trata a expiração da sessão.
     useEffect(() => {
         function aoExpirar() {
             setAvisoLogin("Sua sessão expirou. Entre novamente.");
@@ -98,7 +99,7 @@ function App() {
         setTela("login");
     }
 
-    // Direciona o usuário conforme seu perfil
+    // Direciona o usuário conforme seu perfil.
     function entrar(sessao) {
         setAvisoLogin("");
         setCarrinho([]);
@@ -115,6 +116,7 @@ function App() {
         setTela("detalhePedido");
     }
 
+    // Calcula uma data prevista para sete dias depois.
     function calcularDataPrevista() {
         const data = new Date();
 
@@ -146,9 +148,15 @@ function App() {
                 return;
             }
 
+            // Monta os itens preservando as personalizações
+            // que possuem correspondência no modelo conhecido da API.
             const itens = carrinho.map((produto) => ({
                 idProduto: produto.idProduto ?? produto.id,
-                quantidade: produto.quantidade || 1
+                quantidade: produto.quantidade || 1,
+                peso: produto.peso,
+                tipoMassa: produto.tipoMassa,
+                tipoRecheio: produto.tipoRecheio,
+                tema: produto.tema
             }));
 
             const ehEntrega = entrega.formaEntrega === "ENTREGA";
@@ -190,7 +198,7 @@ function App() {
         }
     }
 
-    // Corrige o acesso à tela antes de renderizá-la
+    // Corrige o acesso à tela antes de renderizá-la.
     const telaAtual = estaAutenticado()
         ? (
             podeAcessarTela(perfil, tela)
@@ -201,7 +209,7 @@ function App() {
 
     function renderTela() {
 
-        // Cadastro
+        // Cadastro.
         if (telaAtual === "cadastro") {
             return (
                 <Cadastro
@@ -210,7 +218,7 @@ function App() {
             );
         }
 
-        // Login
+        // Login.
         if (
             telaAtual === "login" ||
             !estaAutenticado()
@@ -224,7 +232,7 @@ function App() {
             );
         }
 
-        // Novo Pedido
+        // Novo Pedido.
         if (telaAtual === "pedido") {
             return (
                 <Pedido
@@ -251,7 +259,7 @@ function App() {
             );
         }
 
-        // Carrinho
+        // Carrinho.
         if (telaAtual === "carrinho") {
             return (
                 <Carrinho
@@ -267,7 +275,7 @@ function App() {
             );
         }
 
-        // Carrinho vazio
+        // Carrinho vazio.
         if (telaAtual === "carrinhoVazio") {
             return (
                 <CarrinhoVazio
@@ -276,7 +284,7 @@ function App() {
             );
         }
 
-        // Dados do cliente
+        // Dados do cliente.
         if (telaAtual === "dados") {
             return (
                 <DadosCliente
@@ -286,7 +294,7 @@ function App() {
             );
         }
 
-        // Pedido realizado
+        // Pedido realizado.
         if (telaAtual === "pedidoRealizado") {
             return (
                 <PedidoRealizado
@@ -296,7 +304,7 @@ function App() {
             );
         }
 
-        // Dashboard
+        // Dashboard.
         if (telaAtual === "dashboard") {
             return (
                 <Dashboard
@@ -314,7 +322,7 @@ function App() {
             );
         }
 
-        // Clientes
+        // Clientes.
         if (telaAtual === "clientes") {
             return (
                 <Clientes
@@ -332,7 +340,7 @@ function App() {
             );
         }
 
-        // Consultar pedidos
+        // Consultar pedidos.
         if (telaAtual === "consultarPedido") {
             return (
                 <ConsultarPedido
@@ -353,7 +361,7 @@ function App() {
             );
         }
 
-        // Pedidos pendentes
+        // Pedidos pendentes.
         if (telaAtual === "pendentes") {
             return (
                 <Pendentes
@@ -364,7 +372,7 @@ function App() {
             );
         }
 
-        // Alertas
+        // Alertas.
         if (telaAtual === "alertas") {
             return (
                 <Alertas
@@ -381,7 +389,7 @@ function App() {
             );
         }
 
-        // Aprovar pedido
+        // Aprovar pedido.
         if (telaAtual === "aprovarPedido") {
             return (
                 <AprovarPedido
@@ -391,7 +399,7 @@ function App() {
             );
         }
 
-        // Detalhes do pedido
+        // Detalhes do pedido.
         if (telaAtual === "detalhePedido") {
             return (
                 <DetalhePedido
@@ -405,6 +413,7 @@ function App() {
                     abrirFinanceiro={() => setTela("financeiro")}
                     abrirClientes={() => setTela("clientes")}
                     abrirAlertas={() => setTela("alertas")}
+
                     editarPedido={() => setTela("editarPedido")}
                 />
             );
@@ -416,20 +425,20 @@ function App() {
                 <EditarPedido
                     idPedido={idPedidoAberto}
                     voltar={() => setTela("detalhePedido")}
+
                 />
             );
         }
 
-        // Controle financeiro
+        // Controle financeiro.
         if (telaAtual === "financeiro") {
             return <ControleFinanceiro />;
         }
 
         return null;
-
     }
 
-    // Somente o gerente visualiza a barra administrativa
+    // Somente o gerente visualiza a barra administrativa.
     const mostrarBarra =
         estaAutenticado() &&
         podeExibirBarra(perfil, telaAtual);
