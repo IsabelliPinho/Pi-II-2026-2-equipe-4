@@ -158,3 +158,42 @@ body {
         font-size: 15px;
     }
 }
+
+/* Resumo do pedido */
+.pedido-realizado-coluna {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding: 0 20px 40px;
+}
+
+.pedido-realizado-resumo {
+    max-width: 340px;
+    text-align: center;
+    color: #5B292B;
+    font-size: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pedido-realizado-resumo p {
+    margin: 0;
+}
+
+.pedido-realizado-destaque {
+    font-weight: bold;
+    font-size: 17px;
+}
+
+.pedido-realizado-novo {
+    margin-top: 12px;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #5B292B;
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+}

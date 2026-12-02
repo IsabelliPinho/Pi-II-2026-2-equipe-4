@@ -11,6 +11,7 @@ const PERMISSOES = {
         "pendentes",
         "detalhePedido",
         "aprovarPedido",
+        "editarPedido",
         "alertas",
         "financeiro"
     ],
@@ -88,3 +89,7 @@ export function podeExibirBarra(perfil, tela) {
         TELAS_COM_BARRA.includes(tela)
     );
 }
+
+// Só a gerente cancela pedidos (Matriz de Autorização)
+export const podeCancelarPedido = (perfil) =>
+    normalizarPerfil(perfil) === "GERENTE";

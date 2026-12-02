@@ -7,3 +7,4 @@ backend/target/
 
 # Ambiente
 .env
+.env.local

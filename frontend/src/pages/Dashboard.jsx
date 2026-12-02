@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import "../styles/PainelDashboard.css";
 import { buscarClientes, consultarPedidos } from "../services/api";
 import { estaPendente, formatarDia } from "../utils/Pedidos";
+import { obterPerfil } from "../services/auth";
+import { podeAcessarTela } from "../utils/Permissoes";
 
 const FILTROS = [
     { id: "hoje", rotulo: "Hoje" },
@@ -226,13 +228,15 @@ function Dashboard({ abrirPendentes, abrirFinanceiro, abrirDetalhe }) {
                         <GraficoSaidas dados={SAIDAS_EXEMPLO} />
                         <p className="painel-exemplo">dados de exemplo</p>
 
-                        <button
-                            type="button"
-                            className="painel-link"
-                            onClick={abrirFinanceiro}
-                        >
-                            Ver controle financeiro
-                        </button>
+                        {podeAcessarTela(obterPerfil(), "financeiro") && (
+                            <button
+                                type="button"
+                                className="painel-link"
+                                onClick={abrirFinanceiro}
+                            >
+                                Ver controle financeiro
+                            </button>
+                        )}
                     </section>
                 </div>
             </div>

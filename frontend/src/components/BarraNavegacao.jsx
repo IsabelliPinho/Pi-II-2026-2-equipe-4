@@ -1,6 +1,9 @@
 import "../styles/BarraNavegacao.css";
 import { podeAcessarTela } from "../utils/Permissoes";
 import { obterPerfil } from "../services/auth";
+import { useEffect, useState } from "react";
+import { consultarPedidos } from "../services/api";
+import { EVENTO_LEMBRETES, lerLidos, pedidosProximos } from "../utils/Lembretes";
 
 const ITENS = [
     { tela: "dashboard", rotulo: "Dashboard", acao: "abrirDashboard" },
@@ -13,6 +16,31 @@ const ITENS = [
 
 // Barra fixa no topo, compartilhada pelas telas do painel
 function BarraNavegacao({ telaAtiva, fechar, ...acoes }) {
+        const [novos, setNovos] = useState(0);
+
+    // RF008: quantos lembretes ainda não foram lidos
+    useEffect(() => {
+        let ativo = true;
+
+        function atualizar() {
+            consultarPedidos()
+                .then((dados) => {
+                    if (!ativo) return;
+                    const lidos = lerLidos();
+                    setNovos(pedidosProximos(dados).filter((p) => !lidos.has(p.id)).length);
+                })
+                .catch(() => ativo && setNovos(0));
+        }
+
+        atualizar();
+        window.addEventListener(EVENTO_LEMBRETES, atualizar);
+
+        return () => {
+            ativo = false;
+            window.removeEventListener(EVENTO_LEMBRETES, atualizar);
+        };
+    }, [telaAtiva]);
+
     return (
         <header className="barra-nav">
             <div className="barra-nav-logo">
@@ -38,9 +66,10 @@ function BarraNavegacao({ telaAtiva, fechar, ...acoes }) {
                 type="button"
                 className="barra-nav-sino"
                 onClick={acoes.abrirAlertas}
-                aria-label="Alertas"
+                aria-label={novos > 0 ? `Alertas (${novos} novos)` : "Alertas"}
             >
                 🔔
+                {novos > 0 && <span className="barra-nav-sino-contador">{novos}</span>}
             </button>
 
             <button

@@ -164,3 +164,14 @@ export const listarProdutos = () =>
 // GET /financeiro/acesso
 export const obterAcessoFinanceiro = () =>
     request("/financeiro/acesso");
+
+// RF011 - Verifica se o endereço esta dentro da area de entrega
+export const verificarEntrega = (endereco) =>
+    request("/verificar/entrega", {
+        method: "POST",
+        body: JSON.stringify(endereco)
+    });
+
+// POST /auth/logout - revoga a sessão no servidor
+export const logout = () => request("/auth/logout", { method: "POST" });
+

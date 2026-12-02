@@ -113,3 +113,22 @@
         margin-left: auto;
     }
 }
+
+.barra-nav-sino {
+    position: relative;
+}
+
+.barra-nav-sino-contador {
+    position: absolute;
+    top: -6px;
+    right: -8px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: #d93025;
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+}

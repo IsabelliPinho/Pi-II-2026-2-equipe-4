@@ -7,6 +7,8 @@ import {
     listarProdutos
 } from "../services/api";
 import { formatarData } from "../utils/Pedidos";
+import { obterPerfil } from "../services/auth";
+import { podeCancelarPedido } from "../utils/Permissoes";
 
 const moeda = (n) =>
     Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -196,13 +198,15 @@ function AprovarPedido({ idPedido, voltar }) {
                                 {salvando ? "Salvando..." : "Aprovar Pedido"}
                             </button>
 
-                            <button
-                                className="aprovar-botao aprovar-botao-cancelar"
-                                onClick={cancelar}
-                                disabled={!pendente || salvando}
-                            >
-                                Cancelar
-                            </button>
+                    {podeCancelarPedido(obterPerfil()) && (
+                                <button
+                                    className="aprovar-botao aprovar-botao-cancelar"
+                                    onClick={cancelar}
+                                    disabled={!pendente || salvando}
+                                >
+                                    Cancelar
+                                </button>
+                            )}
                         </div>
 
                         <button className="aprovar-voltar" onClick={voltar}>

@@ -408,7 +408,7 @@ body {
         inset 0 0 0 4px #ffffff;
 }
 
-.botao-editar {
+.pendentes-botao {
     width: 125px;
     height: 38px;
 
@@ -425,7 +425,7 @@ body {
     cursor: pointer;
 }
 
-.botao-editar:hover {
+.pendentes-botao {
     opacity: 0.85;
 }
 
@@ -538,7 +538,7 @@ body {
     color: #A00000;
 }
 
-.botao-editar:disabled,
+.pendentes-botao:disabled,
 .marcar-atendida input:disabled + .checkbox-personalizado{
     opacity: 0.5;
     cursor: not-allowed;

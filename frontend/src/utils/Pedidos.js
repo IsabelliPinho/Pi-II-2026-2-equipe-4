@@ -4,6 +4,15 @@ export const STATUS_ATENDIDO = "ATENDIDO";
 
 // Status aceitos pelo sistema: texto e classe CSS.
 export const STATUS = {
+
+    PENDENTE: { rotulo: "Pendente", classe: "status-pendente" },
+    CONFIRMADO: { rotulo: "Confirmado", classe: "status-pendente" },
+    EM_PRODUCAO: { rotulo: "Em produção", classe: "status-pendente" },
+    PRONTO: { rotulo: "Pronto", classe: "status-pendente" },
+    ENTREGUE: { rotulo: "Entregue", classe: "status-entregue" },
+    ATENDIDO: {rotulo: "Atendido", classe: "status-entregue"},
+    CANCELADO: { rotulo: "Cancelado", classe: "status-cancelado" },
+
     PENDENTE: {
         rotulo: "Pendente",
         classe: "status-pendente"

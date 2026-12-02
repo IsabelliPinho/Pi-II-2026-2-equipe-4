@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 
-import { cadastrarPedido } from "./services/api";
+import { cadastrarPedido, logout } from "./services/api";
 
 import {
     EVENTO_SESSAO_EXPIRADA,
@@ -32,6 +32,7 @@ import DetalhePedido from "./pages/DetalhePedido";
 import Alertas from "./pages/Alertas";
 import AprovarPedido from "./pages/AprovarPedido";
 import ControleFinanceiro from "./pages/ControleFinanceiro";
+import EditarPedido from "./pages/EditarPedido";
 
 import BarraNavegacao from "./components/BarraNavegacao";
 
@@ -43,6 +44,7 @@ function App() {
     const [carrinho, setCarrinho] = useState([]);
     const [cliente, setCliente] = useState(null);
     const [idPedidoAberto, setIdPedidoAberto] = useState(null);
+    const [pedidoCriado, setPedidoCriado] = useState(null);
 
     const perfil = obterPerfil();
 
@@ -83,7 +85,13 @@ function App() {
         };
     }, []);
 
-    function sair() {
+    async function sair() {
+        try {
+            await logout();
+        } catch {
+            // se o servidor não responder, encerra a sessão local mesmo assim
+        }
+
         limparSessao();
         setAvisoLogin("");
         setCarrinho([]);
@@ -125,8 +133,8 @@ function App() {
         );
     }
 
-    // RF003: finaliza o pedido e envia os dados para o backend.
-    async function finalizarPedido(clienteCadastrado) {
+    // Finaliza o pedido
+    async function finalizarPedido(clienteCadastrado, entrega = {}) {
         try {
             if (!clienteCadastrado?.id) {
                 alert(
@@ -151,11 +159,19 @@ function App() {
                 tema: produto.tema
             }));
 
+            const ehEntrega = entrega.formaEntrega === "ENTREGA";
+
             const dadosPedido = {
                 idCliente: clienteCadastrado.id,
                 nomeGerente: "Gabriela",
                 dataPrevista: calcularDataPrevista(),
-                formaEntrega: "RETIRADA",
+                formaEntrega: ehEntrega ? "ENTREGA" : "RETIRADA",
+                ...(ehEntrega && {
+                    entregaRua: entrega.rua,
+                    entregaNumCasa: entrega.numCasa,
+                    entregaBairro: entrega.bairro,
+                    entregaCep: entrega.cep
+                }),
                 itens
             };
 
@@ -282,6 +298,7 @@ function App() {
         if (telaAtual === "pedidoRealizado") {
             return (
                 <PedidoRealizado
+                    pedido={pedidoCriado}
                     voltarPedido={() => setTela("pedido")}
                 />
             );
@@ -396,6 +413,19 @@ function App() {
                     abrirFinanceiro={() => setTela("financeiro")}
                     abrirClientes={() => setTela("clientes")}
                     abrirAlertas={() => setTela("alertas")}
+
+                    editarPedido={() => setTela("editarPedido")}
+                />
+            );
+        }
+
+        // Editar pedido
+        if (telaAtual === "editarPedido") {
+            return (
+                <EditarPedido
+                    idPedido={idPedidoAberto}
+                    voltar={() => setTela("detalhePedido")}
+
                 />
             );
         }

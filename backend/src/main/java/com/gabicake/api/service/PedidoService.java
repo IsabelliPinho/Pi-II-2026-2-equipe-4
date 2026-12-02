@@ -33,7 +33,7 @@ import com.gabicake.api.repository.ProdutoRepository;
 public class PedidoService {
 
     private static final Set<String> STATUS_VALIDOS =
-            Set.of("PENDENTE", "ATENDIDO", "CANCELADO");
+            Set.of("PENDENTE", "CONFIRMADO", "ATENDIDO", "CANCELADO");
 
     private final PedidoRepository pedidoRepository;
     private final ClienteRepository clienteRepository;
@@ -234,6 +234,22 @@ public class PedidoService {
 
         if (alteracoes.getFormaEntrega() != null) {
             existente.setFormaEntrega(alteracoes.getFormaEntrega());
+        }
+
+        if (alteracoes.getEntregaRua() != null){
+                existente.setEntregaRua(alteracoes.getEntregaRua());
+        }
+
+        if (alteracoes.getEntregaNumCasa() != null){
+                existente.setEntregaNumCasa(alteracoes.getEntregaNumCasa());
+        }
+
+        if (alteracoes.getEntregaBairro() != null){
+                existente.setEntregaBairro(alteracoes.getEntregaBairro());
+        }
+
+        if (alteracoes.getEntregaCep() != null){
+                existente.setEntregaCep(alteracoes.getEntregaCep());
         }
 
         existente.setAtualizadoEm(LocalDateTime.now());
