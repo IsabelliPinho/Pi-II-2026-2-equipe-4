@@ -1,6 +1,6 @@
 // Regras compartilhadas entre as telas de pedidos (Consultar, Pendentes...).
 
-export const STATUS_ATENDIDO = "ENTREGUE";
+export const STATUS_ATENDIDO = "ATENDIDO";
 
 // Status aceitos pelo banco (ck_pedido_status) -> texto e classe CSS
 export const STATUS = {
@@ -9,6 +9,7 @@ export const STATUS = {
     EM_PRODUCAO: { rotulo: "Em produção", classe: "status-pendente" },
     PRONTO: { rotulo: "Pronto", classe: "status-pendente" },
     ENTREGUE: { rotulo: "Entregue", classe: "status-entregue" },
+    ATENDIDO: {rotulo: "Atendido", classe: "status-entregue"},
     CANCELADO: { rotulo: "Cancelado", classe: "status-cancelado" }
 };
 

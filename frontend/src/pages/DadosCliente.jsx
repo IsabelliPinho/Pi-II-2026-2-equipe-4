@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "../styles/DadosCliente.css";
-import { ApiError, buscarClientes, cadastrarCliente } from "../services/api";
+import { ApiError, buscarClientes, cadastrarCliente, verificarEntrega } from "../services/api";
 
 function DadosCliente({ voltarCarrinho, confirmarContato }) {
     const [nome, setNome] = useState("");
@@ -12,6 +12,8 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
     const [erro, setErro] = useState("");
     const [clienteExistente, setClienteExistente] = useState(null);
     const [carregando, setCarregando] = useState(false);
+    const [formaEntrega, setFormaEntrega] = useState("RETIRADA");
+    const [foraDoRaio, setForaDoRaio] = useState("");
 
     function formatarTelefone(valor) {
         const numeros = valor.replace(/\D/g, "").slice(0, 11);
@@ -41,6 +43,49 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
         return numeros;
     }
 
+        // RF005: dados de atendimento enviados junto com o cliente
+    function montarEntrega() {
+        return {
+            formaEntrega,
+            rua: rua.trim(),
+            numCasa: numCasa.trim(),
+            bairro: bairro.trim(),
+            cep: formatarCep(cep)
+        };
+    }
+
+    // RF011: retorna true se o pedido pode seguir
+    async function entregaPermitida() {
+        if (formaEntrega !== "ENTREGA") return true;
+
+        let verificacao;
+
+        try {
+            verificacao = await verificarEntrega({
+                cep: formatarCep(cep),
+                bairro: bairro.trim(),
+                rua: rua.trim(),
+                numCasa: numCasa.trim()
+            });
+        } catch {
+            setErro(
+                "Não foi possível verificar a disponibilidade da entrega. " +
+                "Confira o endereço ou escolha retirada."
+            );
+            return false;
+        }
+
+        if (!verificacao?.disponivel) {
+            setForaDoRaio(
+                verificacao?.mensagem ||
+                "Entrega indisponível para este endereço. Recomenda-se a retirada."
+            );
+            return false;
+        }
+
+        return true;
+    }
+
     async function handleConfirmar(event) {
         event.preventDefault();
 
@@ -48,6 +93,7 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
 
         setErro("");
         setClienteExistente(null);
+        setForaDoRaio("");
 
         const telefoneNumeros = telefone.replace(/\D/g, "");
         const cepFormatado = formatarCep(cep);
@@ -99,6 +145,8 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
         try {
             setCarregando(true);
 
+            if (!(await entregaPermitida())) return;
+
             const resultado = await cadastrarCliente(dadosCliente);
 
             if (!resultado?.id) {
@@ -107,7 +155,7 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
                 );
             }
 
-            await confirmarContato(resultado);
+            await confirmarContato(resultado, montarEntrega());
         } catch (error) {
             console.error("Erro ao confirmar contato:", error);
 
@@ -136,10 +184,15 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
         }
     }
 
-    async function usarCadastroExistente() {
+        async function usarCadastroExistente() {
         setCarregando(true);
+        setErro("");
+        setForaDoRaio("");
+
         try {
-            await confirmarContato(clienteExistente);
+            if (!(await entregaPermitida())) return;
+
+            await confirmarContato(clienteExistente, montarEntrega());
         } catch (error) {
             setErro(error.message || "Não foi possível concluir o pedido.");
         } finally {
@@ -258,6 +311,50 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
                             disabled={carregando}
                         />
                     </div>
+                    
+                    <fieldset className="dados-cliente-forma">
+                        <legend>Como você quer receber?</legend>
+
+                        <label>
+                            <input
+                                type="radio"
+                                name="formaEntrega"
+                                checked={formaEntrega === "RETIRADA"}
+                                onChange={() => {
+                                    setFormaEntrega("RETIRADA");
+                                    setForaDoRaio("");
+                                }}
+                                disabled={carregando}
+                            />
+                            Retirada na loja
+                        </label>
+
+                        <label>
+                            <input
+                                type="radio"
+                                name="formaEntrega"
+                                checked={formaEntrega === "ENTREGA"}
+                                onChange={() => setFormaEntrega("ENTREGA")}
+                                disabled={carregando}
+                            />
+                            Entrega no endereço acima
+                        </label>
+                    </fieldset>
+
+                    {foraDoRaio && (
+                        <div className="dados-cliente-aviso" role="alert">
+                            <p>{foraDoRaio}</p>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setFormaEntrega("RETIRADA");
+                                    setForaDoRaio("");
+                                }}
+                            >
+                                Trocar para retirada
+                            </button>
+                        </div>
+                    )}
 
                     {erro && (
                         <p className="dados-cliente-erro" role="alert">

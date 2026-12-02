@@ -1,0 +1,116 @@
+.editar-main {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+    box-sizing: border-box;
+    background-color: #faf8f7;
+    min-height: 100vh;
+}
+
+.editar-titulo {
+    text-align: center;
+    font-size: 20px;
+    color: #5B292B;
+    margin: 8px 0 24px;
+}
+
+.editar-card {
+    background: #f6d9de;
+    border-radius: 8px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.editar-linha {
+    display: flex;
+    gap: 14px;
+}
+
+.editar-linha .editar-campo {
+    flex: 1;
+}
+
+.editar-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    color: #5B292B;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+.editar-campo input {
+    padding: 10px;
+    border: 1px solid #777;
+    border-radius: 6px;
+    font-size: 15px;
+    background: #fff;
+}
+
+.editar-radio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+}
+
+.editar-botoes {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.editar-voltar,
+.editar-salvar {
+    padding: 10px 22px;
+    border: 1px solid #777;
+    border-radius: 6px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.editar-voltar {
+    background: #fff;
+}
+
+.editar-salvar {
+    background: #b5f3f5;
+}
+
+.editar-salvar:hover {
+    background: #9de9eb;
+}
+
+.editar-salvar:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.editar-erro {
+    color: #b3261e;
+    margin: 0;
+    font-size: 14px;
+}
+
+.editar-sucesso {
+    color: #1b6e2d;
+    margin: 0;
+    font-size: 14px;
+}
+
+.editar-aviso {
+    text-align: center;
+    color: #5B292B;
+}
+
+@media (max-width: 520px) {
+    .editar-linha {
+        flex-direction: column;
+    }
+}

@@ -13,14 +13,12 @@ body {
     width: 100%;
     min-height: 100vh;
     background: #ffffff;
-    border: 1px solid #d5b7b7;
-    border-radius: 3px;
 }
 
 /* Barra superior */
 .dados-cliente-header {
     width: 100%;
-    height: 39px;
+    height: 48px;
     background: #5b292b;
     position: relative;
 }
@@ -28,13 +26,13 @@ body {
 .dados-cliente-fechar {
     position: absolute;
     top: 0;
-    right: 8px;
-    width: 28px;
-    height: 38px;
+    right: 10px;
+    width: 40px;
+    height: 48px;
     border: none;
     background: transparent;
     color: #ffffff;
-    font-size: 20px;
+    font-size: 28px;
     font-weight: 300;
     cursor: pointer;
 }
@@ -46,14 +44,14 @@ body {
 /* Barra de progresso */
 .dados-cliente-progresso {
     width: 100%;
-    height: 18px;
+    height: 30px;
     display: flex;
     align-items: center;
-    padding-left: 7px;
+    padding-left: 16px;
     background: #98f3b7;
     border-bottom: 1px solid #58c87b;
     color: #28753f;
-    font-size: 8px;
+    font-size: 14px;
     font-weight: bold;
 }
 
@@ -63,7 +61,7 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 28px 16px 40px;
+    padding: 36px 20px 48px;
 }
 
 /* Título e ícone */
@@ -71,21 +69,21 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    margin-bottom: 22px;
+    gap: 16px;
+    margin-bottom: 28px;
 }
 
 .dados-cliente-titulo h1 {
     color: #5b292b;
     font-family: Georgia, serif;
-    font-size: 17px;
+    font-size: 26px;
     font-weight: bold;
 }
 
 .dados-cliente-icone {
-    width: 25px;
-    height: 25px;
-    border: 1px solid #a76c73;
+    width: 40px;
+    height: 40px;
+    border: 1.5px solid #a76c73;
     border-radius: 50%;
     position: relative;
     flex-shrink: 0;
@@ -93,89 +91,171 @@ body {
 
 .dados-cliente-cabeca {
     position: absolute;
-    top: 4px;
-    left: 7px;
-    width: 9px;
-    height: 9px;
-    border: 1px solid #a76c73;
+    top: 7px;
+    left: 11px;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid #a76c73;
     border-radius: 50%;
 }
 
 .dados-cliente-corpo {
     position: absolute;
-    bottom: 3px;
-    left: 4px;
-    width: 15px;
-    height: 8px;
-    border: 1px solid #a76c73;
+    bottom: 5px;
+    left: 7px;
+    width: 22px;
+    height: 12px;
+    border: 1.5px solid #a76c73;
     border-bottom: none;
-    border-radius: 10px 10px 0 0;
+    border-radius: 14px 14px 0 0;
 }
 
 /* Formulário */
 .dados-cliente-formulario {
-    width: 190px;
+    width: min(440px, 100%);
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 16px;
 }
 
 .dados-cliente-campo {
     width: 100%;
     display: grid;
-    grid-template-columns: 54px 1fr;
+    grid-template-columns: 96px 1fr;
     align-items: center;
-    gap: 0;
+    gap: 8px;
 }
 
 .dados-cliente-campo label {
     color: #5b292b;
-    font-size: 8px;
+    font-size: 14px;
     font-weight: bold;
 }
 
 .dados-cliente-campo input {
     width: 100%;
-    height: 14px;
-    padding: 1px 5px;
+    height: 42px;
+    padding: 0 12px;
     border: 1px solid #b99a9d;
-    border-radius: 5px;
+    border-radius: 8px;
     outline: none;
     background: #ffffff;
     color: #5b292b;
     font-family: Arial, Helvetica, sans-serif;
-    font-size: 9px;
+    font-size: 16px;
 }
 
 .dados-cliente-campo input:focus {
     border-color: #5b292b;
-    box-shadow: 0 0 0 1px #5b292b15;
+    box-shadow: 0 0 0 2px #5b292b26;
 }
 
-/* Campos adicionais ficam disponíveis sem alterar o formulário */
-.dados-cliente-campo-extra {
-    margin-top: -12px;
+/* Data e horário previstos */
+.dados-cliente-data {
+    border: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.dados-cliente-data legend {
+    padding: 0;
+    margin-bottom: 8px;
+    color: #5b292b;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.dados-cliente-data label {
+    flex: 1;
+    min-width: 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #5b292b;
+    font-size: 14px;
+}
+
+.dados-cliente-data input {
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid #b99a9d;
+    border-radius: 8px;
+    color: #5b292b;
+    font-size: 16px;
+}
+
+/* Entrega ou retirada */
+.dados-cliente-forma {
+    border: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: #5b292b;
+    font-size: 15px;
+}
+
+.dados-cliente-forma legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.dados-cliente-forma label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dados-cliente-forma input {
+    width: 18px;
+    height: 18px;
+}
+
+/* Aviso de entrega fora do raio */
+.dados-cliente-aviso {
+    background: #fff4d6;
+    color: #7a4b00;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 14px;
+    text-align: center;
+}
+
+.dados-cliente-aviso p {
+    margin: 0 0 10px;
+}
+
+.dados-cliente-aviso button {
+    background: #ffffff;
+    border: 1px solid #7a4b00;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
 }
 
 /* Erro */
 .dados-cliente-erro {
     color: #b00020;
-    font-size: 10px;
+    font-size: 14px;
     line-height: 1.4;
     text-align: center;
 }
 
 /* Botão */
 .dados-cliente-confirmar {
-    width: 162px;
-    height: 31px;
-    align-self: center;
-    margin-top: -1px;
+    width: 100%;
+    height: 50px;
+    margin-top: 4px;
     border: 1px solid #61a875;
-    border-radius: 6px;
+    border-radius: 8px;
     background: #ffffff;
     color: #347444;
-    font-size: 9px;
+    font-size: 16px;
     font-weight: bold;
     cursor: pointer;
     transition: background-color 0.2s;
@@ -191,21 +271,14 @@ body {
     cursor: not-allowed;
 }
 
-/* Responsividade */
-@media (max-width: 400px) {
-    .dados-cliente-conteudo {
-        padding-top: 28px;
-    }
-
-    .dados-cliente-titulo {
-        gap: 10px;
+/* Celular: rótulo em cima do campo */
+@media (max-width: 480px) {
+    .dados-cliente-campo {
+        grid-template-columns: 1fr;
+        gap: 4px;
     }
 
     .dados-cliente-titulo h1 {
-        font-size: 16px;
-    }
-
-    .dados-cliente-formulario {
-        width: min(220px, 100%);
+        font-size: 22px;
     }
 }

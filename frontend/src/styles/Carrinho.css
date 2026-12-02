@@ -9,348 +9,230 @@ body {
     background-color: #ffffff;
 }
 
-
-/* =========================
-   CONTAINER
-========================= */
-
+/* CONTAINER */
 .carrinho-container {
     width: 100%;
     min-height: 100vh;
-
     background-color: #ffffff;
 }
 
-
-/* =========================
-   BARRA SUPERIOR
-========================= */
-
+/* BARRA SUPERIOR */
 .carrinho-header {
     width: 100%;
     height: 50px;
-
     background-color: #5B292B;
-
     position: relative;
 }
-
-
-/* =========================
-   BOTÃO X
-========================= */
 
 .botao-fechar {
     position: absolute;
-
     right: 14px;
     top: 7px;
-
     width: 35px;
     height: 35px;
-
     border: none;
-
     background: transparent;
-
     color: #ffffff;
-
     font-size: 29px;
-
     font-weight: 200;
-
     line-height: 30px;
-
     cursor: pointer;
 }
 
-
-/* =========================
-   CONTEÚDO
-========================= */
-
+/* CONTEÚDO */
 .carrinho-conteudo {
     width: 100%;
-
-    min-height: calc(100vh - 50px);
-
-    position: relative;
-
-    padding-top: 86px;
-}
-
-
-/* =========================
-   CLIENTE
-========================= */
-
-.cliente {
-    margin-left: 153px;
+    max-width: 640px;
+    margin: 0 auto;
+    /* O padding-bottom de 180px é essencial para a lista não ficar escondida atrás do rodapé fixo */
+    padding: 48px 24px 180px; 
 
     display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
 
+/* CLIENTE */
+.cliente {
+    display: flex;
     align-items: center;
-
     gap: 14px;
 }
 
-
 .cliente strong {
     color: #5B292B;
-
-    font-size: 12px;
+    font-size: 16px;
 }
-
-
-/* =========================
-   ÍCONE DO CLIENTE
-========================= */
 
 .icone-cliente {
     width: 34px;
     height: 34px;
-
     border: 1.8px solid #A76C73;
-
     border-radius: 50%;
-
     position: relative;
-
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-
-/* cabeça */
-
 .cabeca-cliente {
     width: 11px;
     height: 11px;
-
     border: 1.5px solid #A76C73;
-
     border-radius: 50%;
-
     position: absolute;
-
     top: 6px;
 }
-
-
-/* corpo */
 
 .corpo-cliente {
     width: 19px;
     height: 10px;
-
     border: 1.5px solid #A76C73;
-
     border-radius: 12px 12px 0 0;
-
     border-bottom: none;
-
     position: absolute;
-
     bottom: 4px;
 }
 
-
-/* =========================
-   LISTA DE BOLOS
-========================= */
-
+/* LISTA DE BOLOS */
 .lista-bolos {
-    margin-left: 180px;
-
-    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
+.lista-bolos > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #ecd9dc;
+}
 
 .lista-bolos p {
     color: #5B292B;
-
-    font-size: 12px;
-
+    font-size: 16px;
     font-weight: bold;
-
-    margin-bottom: 14px;
 }
 
+/* TOTAL */
+.total-carrinho {
+    text-align: right;
+    color: #5B292B;
+    font-size: 18px;
+    padding-top: 4px;
+}
 
-/* =========================
-   BOTÃO REALIZAR PEDIDO
-========================= */
-
-.botao-realizar {
-    position: absolute;
-
-    left: 180px;
-    right: 180px;
-
-    bottom: 104px;
-
-    height: 45px;
-
-    border: 1px solid #61A875;
-
-    border-radius: 6px;
-
+/* =========================================
+   RODAPÉ FIXO (Realizar Pedido + Outros)
+   ========================================= */
+.rodape-carrinho {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: 640px; /* Mantém alinhado com o conteúdo */
+    margin: 0 auto;
+    right: 0; /* Necessário para centralizar com margin: auto */
+    
     background-color: #ffffff;
+    padding: 16px 24px 24px 24px;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08); /* Sombra para cima */
+    z-index: 10;
+    
+    display: flex;
+    flex-direction: column;
+    gap: 12px; /* Espaço entre o Realizar e os botões de baixo */
+}
 
+/* REALIZAR PEDIDO */
+.botao-realizar {
+    width: 100%;
+    height: 52px;
+    border: 1px solid #61A875;
+    border-radius: 8px;
+    background-color: #ffffff;
     color: #347444;
-
-    font-size: 12px;
-
+    font-size: 16px;
     font-weight: bold;
-
     cursor: pointer;
 }
-
 
 .botao-realizar:hover {
     background-color: #f4faf5;
 }
 
-
-/* =========================
-   BOTÕES INFERIORES
-========================= */
-
+/* BOTÕES ESVAZIAR / ADICIONAR */
 .botoes-carrinho {
-    position: absolute;
-
-    left: 181px;
-    right: 181px;
-
-    bottom: 40px;
-
     display: flex;
-
-    justify-content: space-between;
-
-    gap: 21px;
+    gap: 16px;
+    width: 100%;
 }
-
 
 .botoes-carrinho button {
-    height: 45px;
-
+    flex: 1;
+    height: 52px;
     border: none;
-
-    border-radius: 6px;
-
-    font-size: 12px;
-
+    border-radius: 8px;
+    font-size: 15px;
     font-weight: bold;
-
     cursor: pointer;
-
+    
     display: flex;
-
     align-items: center;
-
     justify-content: center;
-
-    gap: 9px;
+    gap: 8px;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
 }
 
-
-/* =========================
-   ADICIONAR PRODUTO
-========================= */
+.botao-realizar:disabled,
+.botoes-carrinho button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
 
 .botao-adicionar {
-    width: 192px;
-
     background-color: #4DD477;
-
     color: #28753F;
 }
-
 
 .botao-adicionar:hover {
     background-color: #3FC468;
 }
 
-
-.simbolo-mais {
-    font-size: 22px;
-
-    font-weight: 300;
-
-    line-height: 10px;
-}
-
-
-/* =========================
-   ESVAZIAR CARRINHO
-========================= */
-
 .botao-esvaziar {
-    width: 192px;
-
     background-color: #D9535B;
-
     color: #7C272C;
 }
-
 
 .botao-esvaziar:hover {
     background-color: #ca464e;
 }
 
-
+.simbolo-mais,
 .simbolo-x {
-    font-size: 23px;
-
-    font-weight: 300;
-
-    line-height: 10px;
+    font-size: 22px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: -2px; 
 }
 
-
-/* =========================
-   RESPONSIVIDADE
-========================= */
-
-@media (max-width: 700px) {
-
-    .carrinho-conteudo {
-        padding-top: 60px;
-    }
-
-    .cliente {
-        margin-left: 30px;
-    }
-
-    .lista-bolos {
-        margin-left: 58px;
-    }
-
-    .botao-realizar {
-        left: 30px;
-        right: 30px;
-    }
-
-    .botoes-carrinho {
-        left: 30px;
-        right: 30px;
-    }
-}
-
-
+/* CELULAR */
 @media (max-width: 500px) {
+    .carrinho-conteudo {
+        padding: 32px 16px 180px; /* Mantém o espaço do rodapé */
+    }
 
+    .rodape-carrinho {
+        padding: 16px;
+    }
+
+    /* No celular, os botões de baixo ficam um embaixo do outro */
     .botoes-carrinho {
         flex-direction: column;
-    }
-
-    .botoes-carrinho button {
-        width: 100%;
-    }
-
-    .botao-realizar {
-        bottom: 150px;
     }
 }

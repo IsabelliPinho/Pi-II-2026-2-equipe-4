@@ -300,7 +300,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                         </label>
 
                         <button
-                            className="botao-editar"
+                            className="pendentes-botao"
                             disabled={!detalhe || detalhe.statusPedido !== "PENDENTE"}
                             title={
                                 detalhe && detalhe.statusPedido !== "PENDENTE"
@@ -313,7 +313,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                         </button>
 
                         <button
-                            className="botao-editar"
+                            className="pendentes-botao"
                             disabled={!detalhe}
                             onClick={() => abrirDetalhe?.(selecionadoId)}
                         >

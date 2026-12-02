@@ -6,6 +6,8 @@ import {
     consultarPedidos
 } from "../services/api";
 import { STATUS, estaPendente, formatarDia } from "../utils/Pedidos";
+import { obterPerfil } from "../services/auth";
+import { podeCancelarPedido } from "../utils/Permissoes";
 
 const POR_PAGINA = 5;
 
@@ -359,7 +361,7 @@ function ConsultarPedido({
                                         👁
                                     </button>
 
-                                    {estaPendente(pedido.statusPedido) && (
+                {estaPendente(pedido.statusPedido) && podeCancelarPedido(obterPerfil()) && (
                                         <button
                                             type="button"
                                             className="botao-excluir"

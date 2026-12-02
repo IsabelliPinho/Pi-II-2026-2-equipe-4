@@ -1,25 +1,8 @@
 import { useEffect, useState } from "react";
 import "../styles/Alertas.css";
 import { buscarClientes, consultarPedidos } from "../services/api";
-import { diasAte, estaPendente, formatarDia } from "../utils/Pedidos";
-
-const CHAVE_LIDOS = "gabicake.alertasLidos";
-
-function lerLidos() {
-    try {
-        return new Set(JSON.parse(localStorage.getItem(CHAVE_LIDOS) ?? "[]"));
-    } catch {
-        return new Set();
-    }
-}
-
-function salvarLidos(conjunto) {
-    try {
-        localStorage.setItem(CHAVE_LIDOS, JSON.stringify([...conjunto]));
-    } catch {
-        // sem localStorage: os lidos valem só até recarregar a página
-    }
-}
+import { diasAte, formatarDia } from "../utils/Pedidos";
+import { lerLidos, pedidosProximos, salvarLidos } from "../utils/Lembretes";
 
 function Alertas({
     voltarDashboard,
@@ -41,10 +24,8 @@ function Alertas({
         consultarPedidos()
             .then((dados) =>
                 setPedidos(
-                    dados
-                        .filter((p) => estaPendente(p.statusPedido) && p.dataPrevista)
+                    pedidosProximos(dados)
                         .map((p) => ({ ...p, dias: diasAte(p.dataPrevista) }))
-                        .filter((p) => p.dias <= 3)
                         .sort((a, b) => a.dataPrevista.localeCompare(b.dataPrevista))
                 )
             )
@@ -68,7 +49,7 @@ function Alertas({
         { chave: "atrasados", titulo: "Atrasados", classe: "titulo-atrasado", itens: naoLidos.filter((p) => p.dias < 0) },
         { chave: "hoje", titulo: "Vence Hoje", classe: "titulo-hoje", itens: naoLidos.filter((p) => p.dias === 0) },
         { chave: "amanha", titulo: "Vence Amanhã", classe: "titulo-amanha", itens: naoLidos.filter((p) => p.dias === 1) },
-        { chave: "proximos", titulo: "Próximos 3 Dias", classe: "titulo-proximos", itens: naoLidos.filter((p) => p.dias >= 2 && p.dias <= 3) }
+        { chave: "proximos", titulo: "Em 2 Dias", classe: "titulo-proximos", itens: naoLidos.filter((p) => p.dias >= 2) }
     ];
 
     const contar = (chave) => grupos.find((g) => g.chave === chave).itens.length;
@@ -105,7 +86,7 @@ function Alertas({
                         </div>
 
                         <div className="alerta-card alerta-card-proximos">
-                            <span>Próximos 3 dias</span>
+                            <span>Em 2 dias</span>
                             <strong>{contar("proximos")}</strong>
                         </div>
 

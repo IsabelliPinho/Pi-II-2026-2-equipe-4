@@ -66,32 +66,39 @@ function Carrinho({
                     </strong>
                 </p>
 
-                <button
-                    className="botao-realizar"
-                    onClick={realizarPedido}
-                    disabled={carrinho.length === 0}
-                >
-                    Realizar Pedido
-                </button>
-
-                <div className="botoes-carrinho">
+                {/* BLOCO FIXO NO RODAPÉ */}
+                <div className="rodape-carrinho">
+                    
+                    {/* Botão Realizar Pedido (Largura Total) */}
                     <button
-                        className="botao-adicionar"
-                        onClick={adicionarProduto}
-                    >
-                        <span className="simbolo-mais">+</span>
-                        Adicionar Produto
-                    </button>
-
-                    <button
-                        className="botao-esvaziar"
-                        onClick={esvaziarCarrinho}
+                        className="botao-realizar"
+                        onClick={realizarPedido}
                         disabled={carrinho.length === 0}
                     >
-                        <span className="simbolo-x">×</span>
-                        Esvaziar Carrinho
+                        Realizar Pedido
                     </button>
+
+                    {/* Botões Esvaziar e Adicionar (Lado a Lado) */}
+                    <div className="botoes-carrinho">
+                        <button
+                            className="botao-esvaziar"
+                            onClick={esvaziarCarrinho}
+                            disabled={carrinho.length === 0}
+                        >
+                            <span className="simbolo-x">×</span>
+                            Esvaziar Carrinho
+                        </button>
+
+                        <button
+                            className="botao-adicionar"
+                            onClick={adicionarProduto}
+                        >
+                            <span className="simbolo-mais">+</span>
+                            Adicionar Produto
+                        </button>
+                    </div>
                 </div>
+
             </main>
         </div>
     );
