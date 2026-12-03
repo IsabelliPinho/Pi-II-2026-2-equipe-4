@@ -1,3 +1,9 @@
+# Situação Final dos Requisitos Funcionais
+
+A tabela abaixo apresenta a situação final de cada RF do sistema, os classificando como **implementados**, **parcialmente implementados** ou **não implementados**.
+
+[Documento de Requisito](https://github.com/IsabelliPinho/Pi-II-2026-2-equipe-4/blob/main/docs/Documento%20de%20Requisitos.pdf)
+
 | Requisito | Situação | Motivo |
 |---|---|---|
 | **RF001 – Cadastro de clientes** | Implementado | O sistema permite realizar o cadastro de clientes conforme previsto no requisito. |
