@@ -275,9 +275,9 @@ public class PedidoService {
             }
 
             if (item.getPeso() != null
-                    && item.getPeso().compareTo(new BigDecimal("2")) < 0) {
+                    && item.getPeso().compareTo(BigDecimal.ZERO) <= 0) {
                 throw ApiException.validacao(
-                        "peso de cada item, quando informado, deve ser no mínimo 2 kg."
+                        "peso de cada item, quando informado, deve ser maior que zero."
                 );
             }
         }
