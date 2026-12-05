@@ -5,7 +5,8 @@
 #   backend-testes  - compila o backend (Java 25) e roda os testes automatizados.
 #                     Os testes usam H2 em memória, então não precisam de banco.
 #   subida-do-zero  - clona limpo, sobe tudo só com Docker Compose e confere API, login,
-#                     autorização (401/200) e frontend. Repete o passo a passo do KT.
+#                     autorização (401/200), bloqueio de login (RN006) e frontend.
+#                     Repete o passo a passo do KT.
 
 name: CI
 
@@ -74,6 +75,24 @@ jobs:
           echo "sem token: $SEM | com token: $COM"
           test "$SEM" = "401"
           test "$COM" = "200"
+
+      - name: Conferir o bloqueio após 3 senhas erradas (RN006)
+        run: |
+          for i in 1 2 3; do
+            curl -s -o /dev/null -X POST http://localhost:8080/auth/login \
+              -H "Content-Type: application/json" \
+              -d '{"login":"paulo.ribeiro","senha":"senha-errada"}'
+          done
+          # Quarta tentativa, agora com a senha CERTA: precisa continuar recusada.
+          RESP=$(curl -s -X POST http://localhost:8080/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"login":"paulo.ribeiro","senha":"Senha@123"}')
+          if echo "$RESP" | grep -qi "bloqueado"; then
+            echo "Bloqueio ativo: a senha certa foi recusada durante o bloqueio"
+          else
+            echo "O bloqueio não foi aplicado"
+            exit 1
+          fi
 
       - name: Conferir o frontend
         run: |

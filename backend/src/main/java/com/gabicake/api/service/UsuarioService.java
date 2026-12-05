@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -39,6 +40,13 @@ public class UsuarioService {
     // Mensagem do RF012: igual para "login não existe", "senha errada" e "usuário inativo",
     // para não revelar a quem tenta entrar quais logins existem.
     static final String DADOS_DE_ACESSO_INVALIDOS = "Dados de acesso inválidos.";
+
+    // RN006: depois de MAX_TENTATIVAS_ERRADAS senhas erradas seguidas, o login fica bloqueado por
+    // BLOQUEIO_MINUTOS. Quando o bloqueio termina, a contagem de erros recomeça do zero.
+    private static final int MAX_TENTATIVAS_ERRADAS = 3;
+    private static final long BLOQUEIO_MINUTOS = 2;
+    static final String ACESSO_BLOQUEADO =
+            "Acesso temporariamente bloqueado por excesso de tentativas. Tente novamente em alguns minutos.";
 
     private final UsuarioRepository usuarioRepository;
     private final PerfilRepository perfilRepository;
@@ -98,7 +106,9 @@ public class UsuarioService {
     }
 
     // POST /auth/login
-    @Transactional
+    // noRollbackFor: a falha de login é uma SecurityException; sem isso a transação seria desfeita
+    // junto com o erro e o contador de tentativas erradas (RN006) nunca ficaria gravado.
+    @Transactional(noRollbackFor = SecurityException.class)
     public LoginResponseDTO autenticar(LoginRequestDTO dto) {
         if (dto == null || dto.login() == null || dto.login().isBlank()
                 || dto.senha() == null || dto.senha().isEmpty()) {
@@ -111,16 +121,43 @@ public class UsuarioService {
         }
 
         Optional<UsuarioEntity> encontrado = usuarioRepository.findByLogin(dto.login().trim().toLowerCase());
+        LocalDateTime agora = LocalDateTime.now();
+
+        if (encontrado.isPresent()) {
+            UsuarioEntity candidato = encontrado.get();
+            // RN006: com o acesso bloqueado, recusa tudo, inclusive a senha certa.
+            if (estaBloqueado(candidato, agora)) {
+                throw new SecurityException(ACESSO_BLOQUEADO);
+            }
+            // O bloqueio já terminou: a contagem de erros recomeça do zero.
+            if (candidato.getBloqueadoAte() != null) {
+                candidato.setBloqueadoAte(null);
+                candidato.setTentativasFalhas(0);
+                usuarioRepository.save(candidato);
+            }
+        }
 
         // Sempre faz UMA comparação de BCrypt, exista o usuário ou não.
         String hash = encontrado.map(UsuarioEntity::getSenhaHash).orElse(hashFicticio);
         boolean senhaConfere = passwordEncoder.matches(dto.senha(), hash);
+
+        // Senha errada de um usuário que existe conta como tentativa (RN006).
+        if (encontrado.isPresent() && !senhaConfere && registrarErro(encontrado.get(), agora)) {
+            throw new SecurityException(ACESSO_BLOQUEADO);
+        }
 
         if (encontrado.isEmpty() || !senhaConfere || !encontrado.get().isAtivo()) {
             throw new SecurityException(DADOS_DE_ACESSO_INVALIDOS);
         }
 
         UsuarioEntity usuario = encontrado.get();
+
+        // Acertou a senha: a contagem de erros volta a zero.
+        if (usuario.getTentativasFalhas() != 0) {
+            usuario.setTentativasFalhas(0);
+            usuario.setBloqueadoAte(null);
+            usuarioRepository.save(usuario);
+        }
 
         // Se o custo configurado aumentou desde que este hash foi criado, aproveita que a senha
         // acabou de ser digitada e regrava o hash com o custo atual.
@@ -135,6 +172,22 @@ public class UsuarioService {
 
         return new LoginResponseDTO(usuario.getId().longValue(), usuario.getNome(), usuario.getLogin(),
                 perfis, perfilPrincipal, token);
+    }
+
+    private boolean estaBloqueado(UsuarioEntity usuario, LocalDateTime agora) {
+        return usuario.getBloqueadoAte() != null && usuario.getBloqueadoAte().isAfter(agora);
+    }
+
+    // Soma uma tentativa errada e grava. Devolve true se esta foi a que bloqueou o acesso.
+    private boolean registrarErro(UsuarioEntity usuario, LocalDateTime agora) {
+        int erros = usuario.getTentativasFalhas() + 1;
+        usuario.setTentativasFalhas(erros);
+        boolean bloqueou = erros >= MAX_TENTATIVAS_ERRADAS;
+        if (bloqueou) {
+            usuario.setBloqueadoAte(agora.plusMinutes(BLOQUEIO_MINUTOS));
+        }
+        usuarioRepository.save(usuario);
+        return bloqueou;
     }
 
     private List<String> nomesDosPerfis(UsuarioEntity usuario) {

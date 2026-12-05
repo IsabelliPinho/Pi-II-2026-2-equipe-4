@@ -151,7 +151,22 @@ Um perfil novo exige **banco e código**, porque as permissões ficam no código
 - `POST /auth/logout` encerra a sessão atual.
 - O sistema **não usa chave de assinatura**: o token não é um JWT, é um valor opaco que só a API consegue validar consultando a tabela `sessao`.
 
+## Bloqueio por tentativas erradas (RN006)
+
+O login bloqueia o acesso depois de **3 senhas erradas seguidas** do mesmo usuário:
+
+- A 3ª senha errada já devolve a mensagem de bloqueio ("Acesso temporariamente bloqueado por excesso de tentativas. Tente novamente em alguns minutos."), com o código `401`.
+- O bloqueio dura **2 minutos**. Durante esse tempo, **nem a senha certa entra**.
+- Quando o bloqueio termina, a contagem de erros recomeça do zero. Acertar a senha antes de chegar a 3 também zera a contagem.
+- Só conta senha errada de um login que **existe**. Tentativas com login inexistente não bloqueiam nada e recebem sempre "Dados de acesso inválidos.", para não revelar quais logins existem.
+- O estado fica nas colunas `tentativas_falhas` e `bloqueado_ate` da tabela `usuario`. Os valores (3 tentativas, 2 minutos e a mensagem) são constantes no topo de `backend/src/main/java/com/gabicake/api/service/UsuarioService.java`.
+
+Para liberar um usuário antes de os 2 minutos passarem:
+
+```sql
+update usuario set tentativas_falhas = 0, bloqueado_ate = null where login = 'nome.sobrenome';
+```
+
 ## Limitações conhecidas
 
-- **Bloqueio por tentativas de login não está implementado.** O Documento de Requisitos (RF012 e RN006) prevê bloquear temporariamente o acesso após 3 tentativas erradas. As colunas `tentativas_falhas` e `bloqueado_ate` existem no banco e na entidade, mas **nenhuma regra de login as usa**: um login com senha errada devolve sempre "Dados de acesso inválidos." e pode ser repetido sem limite.
-- A API **não tem rota para trocar senha** nem para desativar usuário. Isso é feito pelo banco, como descrito aqui e em [senhas-e-chaves.md](senhas-e-chaves.md).
+- A API **não tem rota para trocar senha**, para desativar usuário nem para liberar um bloqueio. Isso é feito pelo banco, como descrito aqui e em [senhas-e-chaves.md](senhas-e-chaves.md).
