@@ -2,7 +2,7 @@
 
 **Projeto Integrador II — Equipe 4-Gabi Cake**
 
-O documento define as 14 rotas HTTP da API do sistema Gabi Cake, derivadas diretamente dos Requisitos Funcionais (RF 001 a RF012).
+O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diretamente dos Requisitos Funcionais (RF 001 a RF012).
 
 ## **Requisitos Funcionais Mapeados**
 
@@ -36,10 +36,11 @@ O documento define as 14 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * 201 Created: Sucesso na criação de um novo recurso (ex.: cadastro de clientes ou registro de pedidos).
 * 400 Bad Request: Erro de validação de dados, campos obrigatórios ausentes ou parâmetros incorretos.
 * 404 Not Found: Recurso solicitado não encontrado na base de dados (ex.: ID de pedido ou de cliente inexistente).
-* 409 Conflict: Violação de regra de negócio (ex.: cancelar pedido que não está pendente, ou cadastrar cliente repetido).
+* 409 Conflict: Violação de regra de negócio ou integridade (ex.: cancelar pedido que não está pendente, cadastrar cliente repetido ou excluir cliente com pedidos vinculados).
 * 500 Internal Server Error: Erro inesperado no servidor ao processar a requisição.
 * Formato das respostas de erro: {"error": "CODIGO", "message": "texto explicativo"}
 * Códigos do campo error: VALIDATION_ERROR, NOT_FOUND, BUSINESS_RULE_VIOLATION, DUPLICATE_CLIENT, INTERNAL_SERVER_ERROR
+* 204 No Content: Sucesso em requisições sem corpo de resposta (ex.: exclusão de cliente ou logout)
 
 
 **ROTAS :**
@@ -74,7 +75,7 @@ O documento define as 14 rotas HTTP da API do sistema Gabi Cake, derivadas diret
   "cep": "60000-000"
 }
 
-
+**Nota: Todos os campos (nome, telefones, bairro, rua, numCasa e cep) são obrigatórios. O telefone deve seguir o formato `(XX) XXXXX-XXXX` e o CEP o formato `XXXXX-XXX`; caso contrário, a API retornará status 400 Bad Request (ou 409 Conflict caso já exista cliente cadastrado com o mesmo nome e telefone).**
 
 ### **2\. Buscar Clientes**
 
@@ -107,7 +108,7 @@ O documento define as 14 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 
 **Nota: dataPrevista não pode ser anterior a data atual .**
 
-**Nota: em cada item, quantidade deve ser maior que 0 ( assumindo 1 se não for informado ) ; peso, quando informado , deve ser no mínimo 2 kilos**
+**Nota: em cada item, quantidade deve ser maior que 0 ( assumindo 1 se não for informado ) ; peso, quando informado , deve ser maior que zero**
 
 **Body de Entrada:**
 
@@ -433,3 +434,52 @@ Status HTTP: 404   Not Found
 Sem corpo de resposta (204 No Content).
 
 **Nota: Recebe o cabeçalho Authorization (ex.: Bearer <token>) e revoga a sessão ativa do token informado. Caso a requisição não possua sessão ou token válido, a API retornará status 401 Unauthorized.**
+
+---
+
+### **15\. Consultar Cliente por ID**
+
+- **Requisito:** RF002  
+- **Caminho:** /clientes/{id}  
+- **Método:** GET  
+- **Parâmetro de Rota:** id (obrigatório, inteiro > 0)  
+- **Status HTTP de Sucesso:** 200 OK
+
+**Nota: diferente da rota 2 (que lista clientes resumidos sem endereço), esta retorna todos os detalhes de um único cliente cadastrado, incluindo o endereço completo.**
+
+**Resposta:**
+
+{  
+  "id": 1,  
+  "nome": "Maria da Silva",  
+  "telefones": ["(85) 99999-1111"],
+  "bairro": "Centro",
+  "rua": "Rua das Flores",
+  "numCasa": "120",
+  "cep": "60000-000"
+}
+
+**Possíveis erros:**
+- **400 Bad Request:** ID inválido (`<= 0`).
+- **404 Not Found:** Cliente não encontrado na base de dados.
+
+---
+
+### **16\. Excluir Cliente**
+
+- **Requisito:** RF001, RF002  
+- **Caminho:** /clientes/{id}  
+- **Método:** DELETE  
+- **Parâmetro de Rota:** id (obrigatório, inteiro > 0)  
+- **Status HTTP de Sucesso:** 204 No Content
+
+**Resposta:**
+
+Sem corpo de resposta (204 No Content).
+
+**Nota: realiza a exclusão física do cliente no banco de dados. Caso o cliente já possua pedidos vinculados, a exclusão é bloqueada por integridade referencial e a API retorna status 409 Conflict.**
+
+**Possíveis erros:**
+- **400 Bad Request:** ID inválido (`<= 0`).
+- **404 Not Found:** Cliente não encontrado na base de dados.
+- **409 Conflict:** Não é possível excluir o cliente pois existem pedidos vinculados a ele.
