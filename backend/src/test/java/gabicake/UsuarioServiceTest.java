@@ -2,6 +2,7 @@ package gabicake;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
@@ -53,6 +55,10 @@ class UsuarioServiceTest {
     private static final String HASH_GERADO_PELO_POSTGRES = "$2a$10$8qCKy6OgZyFtylNBpbezyeoYlKXKfdEf3YZMQmATeeOz6x/r9c2ae";
 
     private static final String SENHA = "MinhaSenha#2026";
+
+    // Mensagens do login (RF012): a de dados inválidos é igual para qualquer falha; a de bloqueio é a RN006.
+    private static final String DADOS_INVALIDOS = "Dados de acesso inválidos.";
+    private static final String INICIO_BLOQUEIO = "Acesso temporariamente bloqueado";
 
     // Custo 4 (o mínimo do BCrypt) só para os testes ficarem rápidos. Em produção o padrão é 10.
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
@@ -214,6 +220,87 @@ class UsuarioServiceTest {
                 () -> service.autenticar(new LoginRequestDTO("maria.souza", ""))).getStatus());
         assertThrows(SecurityException.class,
                 () -> service.autenticar(new LoginRequestDTO("maria.souza", "a".repeat(100))));
+    }
+
+    // -------------------------------------------- bloqueio por tentativas (RN006)
+
+    @Test
+    void tresSenhasErradasBloqueiamOLoginMesmoParaASenhaCerta() {
+        service.cadastrar(cadastro("maria.souza", SENHA, "GERENTE"));
+        LoginRequestDTO errado = new LoginRequestDTO("maria.souza", "senha-errada");
+
+        // As duas primeiras ainda dão a mensagem de sempre.
+        assertEquals(DADOS_INVALIDOS,
+                assertThrows(SecurityException.class, () -> service.autenticar(errado)).getMessage());
+        assertEquals(DADOS_INVALIDOS,
+                assertThrows(SecurityException.class, () -> service.autenticar(errado)).getMessage());
+
+        // A terceira bloqueia e já avisa.
+        SecurityException terceira = assertThrows(SecurityException.class, () -> service.autenticar(errado));
+        assertTrue(terceira.getMessage().startsWith(INICIO_BLOQUEIO));
+
+        UsuarioEntity usuario = banco.get("maria.souza");
+        assertEquals(3, usuario.getTentativasFalhas());
+        assertTrue(usuario.getBloqueadoAte().isAfter(LocalDateTime.now()));
+
+        // Durante o bloqueio, nem a senha certa entra.
+        SecurityException comSenhaCerta = assertThrows(SecurityException.class,
+                () -> service.autenticar(new LoginRequestDTO("maria.souza", SENHA)));
+        assertTrue(comSenhaCerta.getMessage().startsWith(INICIO_BLOQUEIO));
+    }
+
+    @Test
+    void senhaCertaZeraAContagemDeErros() {
+        service.cadastrar(cadastro("maria.souza", SENHA, "GERENTE"));
+        LoginRequestDTO errado = new LoginRequestDTO("maria.souza", "senha-errada");
+
+        assertThrows(SecurityException.class, () -> service.autenticar(errado));
+        assertThrows(SecurityException.class, () -> service.autenticar(errado));
+        assertEquals(2, banco.get("maria.souza").getTentativasFalhas());
+
+        service.autenticar(new LoginRequestDTO("maria.souza", SENHA));
+
+        assertEquals(0, banco.get("maria.souza").getTentativasFalhas());
+        assertNull(banco.get("maria.souza").getBloqueadoAte());
+
+        // Depois do acerto, são necessários mais 3 erros para bloquear de novo.
+        assertThrows(SecurityException.class, () -> service.autenticar(errado));
+        assertThrows(SecurityException.class, () -> service.autenticar(errado));
+        assertNull(banco.get("maria.souza").getBloqueadoAte());
+    }
+
+    @Test
+    void depoisDoBloqueioOLoginVoltaAFuncionarEAContagemRecomeca() {
+        service.cadastrar(cadastro("maria.souza", SENHA, "GERENTE"));
+        LoginRequestDTO errado = new LoginRequestDTO("maria.souza", "senha-errada");
+        for (int i = 0; i < 3; i++) {
+            assertThrows(SecurityException.class, () -> service.autenticar(errado));
+        }
+        assertTrue(banco.get("maria.souza").getBloqueadoAte().isAfter(LocalDateTime.now()));
+
+        // Simula o fim do bloqueio.
+        banco.get("maria.souza").setBloqueadoAte(LocalDateTime.now().minusMinutes(1));
+
+        // Um erro depois do bloqueio conta como a primeira tentativa, sem bloquear de novo.
+        SecurityException umErro = assertThrows(SecurityException.class, () -> service.autenticar(errado));
+        assertEquals(DADOS_INVALIDOS, umErro.getMessage());
+        assertEquals(1, banco.get("maria.souza").getTentativasFalhas());
+        assertNull(banco.get("maria.souza").getBloqueadoAte());
+
+        // E a senha certa entra normalmente.
+        LoginResponseDTO resposta = service.autenticar(new LoginRequestDTO("maria.souza", SENHA));
+        assertEquals("maria.souza", resposta.login());
+        assertEquals(0, banco.get("maria.souza").getTentativasFalhas());
+    }
+
+    @Test
+    void errosEmLoginInexistenteNaoBloqueiamNemRevelamNada() {
+        for (int i = 0; i < 5; i++) {
+            SecurityException erro = assertThrows(SecurityException.class,
+                    () -> service.autenticar(new LoginRequestDTO("ninguem", "senha-errada")));
+            assertEquals(DADOS_INVALIDOS, erro.getMessage());
+        }
+        assertTrue(banco.isEmpty());
     }
 
     // ---------------------------------------------------------------- apoio

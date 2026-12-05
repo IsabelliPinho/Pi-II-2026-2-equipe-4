@@ -14,7 +14,7 @@ O fluxo tem dois jobs independentes, que rodam em paralelo:
 | Job | O que faz | O que prova |
 |---|---|---|
 | **Backend - testes** | Instala o Java 25, entra em `backend/` e roda `mvn -B test` | O código compila e os testes automatizados passam. Os testes usam H2 em memória, então não precisam de banco |
-| **Subida do zero com Docker** | Copia o `.env.example` para `.env`, roda `docker compose up --build -d`, espera a API, faz login, confere `401` sem token e `200` com token na rota `/listar/produtos` e confere que o front responde `200` | Um clone novo sobe só com Docker e funciona de ponta a ponta |
+| **Subida do zero com Docker** | Copia o `.env.example` para `.env`, roda `docker compose up --build -d`, espera a API, faz login, confere `401` sem token e `200` com token na rota `/listar/produtos`, erra a senha 3 vezes e confere que o login fica bloqueado (RN006) e confere que o front responde `200` | Um clone novo sobe só com Docker e funciona de ponta a ponta |
 
 No fim do segundo job, o CI mostra o estado dos containers e as últimas 100 linhas dos logs, e depois derruba tudo (`docker compose down -v`).
 
@@ -35,6 +35,7 @@ O login do job usa a conta de demonstração do seed (`gabriela.almeida`, `Senha
 | Rodar os testes | Um teste quebrou com a mudança do PR | Reproduza localmente (veja abaixo) e corrija o código ou o teste |
 | Subir banco, backend e frontend | Erro de compilação ou de Dockerfile | Rode `docker compose up --build` localmente e leia o erro |
 | Aguardar a API | O backend não iniciou: entidade diferente do banco (`validate`), script SQL com erro ou configuração faltando | Leia o log do backend impresso no passo |
+| Bloqueio após 3 senhas erradas | O bloqueio de login (RN006) deixou de funcionar, ou o usuário `paulo.ribeiro` do seed mudou | Veja `UsuarioService.autenticar` e `db/init/06-seed-usuarios.sql` |
 | Login e autorização | Seed alterado (usuário ou senha de demonstração diferentes) ou regra de autorização mudou | Confira `db/init/06-seed-usuarios.sql` e [../autorizacao.md](../autorizacao.md) |
 | Conferir o frontend | Build do front falhou | Rode `npm run build` na pasta `frontend` e leia o erro |
 
