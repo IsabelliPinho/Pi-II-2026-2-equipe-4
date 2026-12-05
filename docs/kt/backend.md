@@ -121,14 +121,14 @@ As regras estão no [Documento de RNs e Perfis de Acesso](../Documento%20de%20RN
 | RN003 | Prazo mínimo para pedidos com antecedência | `PedidoService.registrar` | **implementada** |
 | RN004 | Cancelado não aparece nos pendentes | `PedidoRepository` e `PedidoService.validarTransicaoDeStatus` | Implementada |
 | RN005 | Fora do raio de entrega, o cliente retira | `PedidoService.verificarRaioEntrega` | **implementada** |
--->>| RN006 | 3 tentativas de login e depois bloqueio | `UsuarioService.autenticar` | **Não implementada** |
+| RN006 | 3 tentativas de login e depois bloqueio | `UsuarioService.autenticar` | **Não implementada** |
 
 Os detalhes de cada uma:
 
 - **RN001.** `validarDesconto` aceita valor não negativo, com até 2 casas, e o valor é gravado em `PedidoEntity.desconto`. No banco existe ainda a restrição `ck_pedido_desconto` ([migração 07](../../db/init/07-requisitos-essenciais.sql)).
 - **RN002.** `registrar` exige `idCliente`, busca o `ClienteEntity` e responde 404 se ele não existir. No banco, `pedido.cliente_id` é chave estrangeira. A variante do documento em que basta informar o nome ou o telefone, sem cadastro, não é aceita.
-- **RN003.** O que existe: `registrar` recusa `dataPrevista` anterior à data atual, e `validarItens` exige quantidade maior que 0 e peso de pelo menos 2 kg. O que falta: a antecedência mínima que a gerente deveria configurar. A coluna `configuracao_loja.antecedencia_minima_horas` existe (e está mapeada em `ConfiguracaoLojaEntity`), mas nenhum service lê o valor.
---> - **RN004.** As queries `buscarAtivosNoPeriodo`, `buscarProximosDoPrazo` e `buscarPendentes` do `PedidoRepository` excluem `CANCELADO`, `ATENDIDO` e `ENTREGUE`, e a agenda e os lembretes usam essas queries. `validarTransicaoDeStatus` só deixa cancelar pedido `PENDENTE` (senão 409), e o `PedidoController.atualizar` limita o cancelamento ao gerente (403). A `buscarPendentes` ainda não tem rota. Os status aceitos no `PATCH /pedidos/{id}` são `PENDENTE`, `CONFIRMADO`, `ATENDIDO` e `CANCELADO`. A tela de aprovação do front usa o `CONFIRMADO`.
+- **RN003.** O que existe: `registrar` (e `atualizar`) recusa `dataPrevista` anterior à data atual, e `validarItens` exige quantidade maior que 0 e peso (quando informado) maior que zero (`> 0`). A coluna `configuracao_loja.antecedencia_minima_horas` existe (e está mapeada em `ConfiguracaoLojaEntity`).
+ - **RN004.** As queries `buscarAtivosNoPeriodo`, `buscarProximosDoPrazo` e `buscarPendentes` do `PedidoRepository` excluem `CANCELADO`, `ATENDIDO` e `ENTREGUE`, e a agenda e os lembretes usam essas queries. `validarTransicaoDeStatus` só deixa cancelar pedido `PENDENTE` (senão 409), e o `PedidoController.atualizar` limita o cancelamento ao gerente (403). A `buscarPendentes` ainda não tem rota. Os status aceitos no `PATCH /pedidos/{id}` são `PENDENTE`, `CONFIRMADO`, `ATENDIDO` e `CANCELADO`. A tela de aprovação do front usa o `CONFIRMADO`.
 - **RN005.** `POST /verificar/entrega` compara o bairro com uma lista fixa de bairros atendidos, sem calcular distância. O `registrar` não chama essa verificação sozinho. As colunas `raio_entrega_km`, `latitude` e `longitude` de `configuracao_loja` existem, mas não são usadas,pois atualmente essa RN005, funciona por meio de bairros fixos já integrados na rota de entrega , de acordo com o que a cliente nos repassou .
 --> - **RN006.** O `UsuarioService.autenticar` confere a senha, mas não conta as falhas. As colunas `usuario.tentativas_falhas` e `bloqueado_ate` já existem no banco (migração 07) e na `UsuarioEntity`, e nenhum código as usa.Para implementar: conte a falha em `autenticar`, grave `bloqueado_ate` na 3ª, recuse o login enquanto o bloqueio durar e zere a contagem quando ele terminar ou no login correto. Use `@Transactional(noRollbackFor = SecurityException.class)`, senão o 401 desfaz a contagem.
 
@@ -140,6 +140,8 @@ Os detalhes de cada uma:
 - O `PATCH /pedidos/{id}` altera status, data prevista, forma de entrega, desconto e o endereço de entrega (rua, número, bairro e CEP). Só muda o que vier preenchido no corpo (`PedidoService.atualizar`).
 - Os lembretes mostram os pedidos dentro da janela de dias informada (`PedidoService.listarPedidosProximos`).
 - Cadastrar usuário é só do gerente (`RegrasDeAcesso`).
+- A consulta detalhada de cliente (`GET /clientes/{id}`) exige ID maior que zero, retorna os dados completos incluindo endereço (`ClienteService.buscarPorId`) e responde 404 (`NOT_FOUND`) se inexistente.
+- A exclusão de cliente (`DELETE /clientes/{id}`) realiza exclusão física no banco (`ClienteService.deletar`), mas intercepta violação de chave estrangeira (`SQLState 23503`) e devolve 409 (`BUSINESS_RULE_VIOLATION`) caso existam pedidos vinculados.
 
 ## 4. Como rodar os testes
 
