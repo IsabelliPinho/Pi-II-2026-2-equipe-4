@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.gabicake.api.ApiApplication;
 import com.gabicake.api.entity.ClienteEntity;
 import com.gabicake.api.entity.ConfiguracaoLojaEntity;
 import com.gabicake.api.entity.ItemPedidoEntity;
@@ -27,7 +28,7 @@ import com.gabicake.api.repository.UsuarioRepository;
 
 import jakarta.persistence.EntityManager;
 
-@SpringBootTest(properties = {
+@SpringBootTest(classes = ApiApplication.class, properties = {
     "spring.datasource.url=${PG_TEST_URL:jdbc:h2:mem:essenciais;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}",
     "spring.datasource.driver-class-name=${PG_TEST_DRIVER:org.h2.Driver}",
     "spring.jpa.database-platform=${PG_TEST_DIALECT:org.hibernate.dialect.H2Dialect}",
