@@ -168,6 +168,25 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void usuarioSemPerfilRecebe403EmVezDeErroInterno() {
+        UsuarioEntity semPerfil = usuarioComHash("sem.perfil", encoder.encode(SENHA));
+        semPerfil.getPerfis().clear();
+        banco.put("sem.perfil", semPerfil);
+
+        ApiException erro = assertThrows(ApiException.class,
+                () -> service.autenticar(new LoginRequestDTO("sem.perfil", SENHA)));
+        assertEquals(HttpStatus.FORBIDDEN, erro.getStatus());
+    }
+
+    @Test
+    void loginComLetrasMaiusculasEEspacosNasPontasFunciona() {
+        service.cadastrar(cadastro("maria.souza", SENHA, "GERENTE"));
+
+        LoginResponseDTO resposta = service.autenticar(new LoginRequestDTO("  MARIA.SOUZA ", SENHA));
+        assertEquals("maria.souza", resposta.login());
+    }
+
+    @Test
     void usuarioInativoNaoEntreMesmoComSenhaCorreta() {
         service.cadastrar(cadastro("maria.souza", SENHA, "GERENTE"));
         banco.get("maria.souza").setAtivo(false);
@@ -344,6 +363,7 @@ class UsuarioServiceTest {
                 new Class<?>[]{UsuarioRepository.class}, (proxy, metodo, args) -> {
                     switch (metodo.getName()) {
                         case "findByLogin":
+                        case "buscarParaAutenticacao":
                             return Optional.ofNullable(banco.get((String) args[0]));
                         case "existsByLogin":
                             return banco.containsKey((String) args[0]);

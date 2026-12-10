@@ -17,7 +17,11 @@ export function obterSessao() {
 
 export const obterToken = () => obterSessao()?.token ?? null;
 export const obterPerfil = () => obterSessao()?.perfil ?? null;
-export const estaAutenticado = () => Boolean(obterSessao()?.id);
+// Sem token a sessão não vale nada: toda chamada protegida daria 401.
+export const estaAutenticado = () => {
+    const sessao = obterSessao();
+    return Boolean(sessao?.id && sessao?.token);
+};
 
 export function limparSessao() {
     localStorage.removeItem(CHAVE);
