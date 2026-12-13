@@ -94,3 +94,29 @@ EXCEPTION WHEN unique_violation THEN
 END $$;
 
 CREATE OR REPLACE FUNCTION vincular_gerente_apos_perfil()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+    PERFORM vincular_gerente(NEW.usuario_id);
+    RETURN NEW;
+END $$;
+
+CREATE OR REPLACE TRIGGER completar_gerente
+AFTER INSERT OR UPDATE OF usuario_id, perfil_id ON usuario_perfil
+FOR EACH ROW EXECUTE FUNCTION vincular_gerente_apos_perfil();
+
+DO $$
+DECLARE
+    conta_id integer;
+BEGIN
+    FOR conta_id IN
+        SELECT u.id FROM usuario u
+        JOIN usuario_perfil up ON up.usuario_id = u.id
+        JOIN perfil p ON p.id = up.perfil_id
+        WHERE p.nome = 'GERENTE' AND u.gerente_id IS NULL
+        ORDER BY u.id
+    LOOP
+        PERFORM vincular_gerente(conta_id);
+    END LOOP;
+END $$;
+
+COMMIT;
