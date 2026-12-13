@@ -35,10 +35,23 @@ public class ClienteController {
         return service.buscar(busca);
     }
 
+    // GET /clientes/{id}
+    @GetMapping("/{id}")
+    public Cliente buscarPorId(@PathVariable Long id) {
+        return service.buscarPorId(id);
+    }
+
     // POST /clientes/cadastro
     @PostMapping("/cadastro")
     @ResponseStatus(HttpStatus.CREATED)
     public Cliente cadastrar(@RequestBody Cliente cliente) {
         return service.cadastrar(cliente);
+    }
+
+    // DELETE /clientes/{id}
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletar(@PathVariable Long id) {
+        service.deletar(id);
     }
 }

@@ -1,0 +1,29 @@
+=== Medição de RNF — 05/12/2026 12:06 — API: https://gabicake-api.onrender.com ===
+Aquecendo a API...
+Login ok (token não é exibido).
+
+--- RNF001: Desempenho (meta: 95% das operações em até 3 s) ---
+Buscar cliente   : 40/40 respostas 200 | até 3 s: 40 (100.0%) | p95: 0.897795s
+Consultar pedidos: 40/40 respostas 200 | até 3 s: 40 (100.0%) | p95: 0.986070s
+Acessar agenda   : 40/40 respostas 200 | até 3 s: 40 (100.0%) | p95: 0.514203s
+Listar produtos  : 40/40 respostas 200 | até 3 s: 40 (100.0%) | p95: 0.816585s
+Lembretes        : 40/40 respostas 200 | até 3 s: 40 (100.0%) | p95: 0.447894s
+GERAL: 200/200 em até 3 s (100.0%) -> ATENDIDO
+
+--- RNF003: Segurança (meta: sem token, nenhuma rota restrita responde dados) ---
+GET     /clientes/busca?busca=mar          sem token -> OK (401)
+GET     /clientes/1                        sem token -> OK (401)
+POST    /clientes/cadastro                 sem token -> OK (401)
+GET     /listar/produtos                   sem token -> OK (401)
+GET     /pedidos/consulta                  sem token -> OK (401)
+GET     /pedidos/1                         sem token -> OK (401)
+POST    /pedidos/cadastro                  sem token -> OK (401)
+GET     /agenda?data=2026-12-05            sem token -> OK (401)
+GET     /lembretes/pedidos-proximos?dias=2 sem token -> OK (401)
+POST    /verificar/entrega                 sem token -> OK (401)
+GET     /financeiro/acesso                 sem token -> OK (401)
+POST    /usuarios/cadastro                 sem token -> OK (401)
+Rotas restritas verificadas: 12 | falhas: 0 -> ATENDIDO
+
+--- RNF003: perfil FUNCIONARIO não acessa dados financeiros (403) ---
+(use scripts/testar-autorizacao.sh para a matriz completa por perfil)

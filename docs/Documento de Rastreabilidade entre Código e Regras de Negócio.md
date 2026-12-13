@@ -13,12 +13,23 @@ Este documento correlaciona de forma direta e estruturada as Regras de Negócio 
 * **Método / Linhas Associadas:** registrar(Pedido pedido) (validação de campos obrigatórios e integridade do payload).  
   **trecho do código : java** 
 
-if (pedido.getIdCliente() \== null  
-        || pedido.getNomeGerente() \== null || pedido.getNomeGerente().isBlank()  
-        || pedido.getDataPrevista() \== null  
-        || pedido.getFormaEntrega() \== null  
-        || pedido.getItens() \== null || pedido.getItens().isEmpty()) {  
+if (pedido.getIdCliente() == null  
+        || pedido.getNomeGerente() == null || pedido.getNomeGerente().isBlank()  
+        || pedido.getDataPrevista() == null  
+        || pedido.getFormaEntrega() == null  
+        || pedido.getItens() == null || pedido.getItens().isEmpty()) {  
     throw ApiException.validacao("idCliente, nomeGerente, dataPrevista, formaEntrega e itens são obrigatórios.");  
+}
+
+private void validarDesconto(BigDecimal desconto) {
+    if (desconto == null
+            || desconto.signum() < 0
+            || desconto.scale() > 2
+            || desconto.compareTo(new BigDecimal("99999999.99")) > 0) {
+        throw ApiException.validacao(
+                "desconto deve ser um valor não negativo com até duas casas decimais."
+        );
+    }
 }
 
 * **Correlação:** Garante a integridade financeira e estrutural dos dados informados no payload do pedido antes da persistência no banco de dados.
@@ -30,27 +41,34 @@ if (pedido.getIdCliente() \== null
 * **Método / Linhas Associadas:** registrar(Pedido pedido) e rotinas de validação de dependências.  
   **trecho do código : java**
 
-if (pedido.getIdCliente() \== null || pedido.getNomeGerente() \== null || pedido.getNomeGerente().isBlank()) {  
+if (pedido.getIdCliente() == null || pedido.getNomeGerente() == null || pedido.getNomeGerente().isBlank()) {  
     throw ApiException.validacao("idCliente e nomeGerente são obrigatórios.");  
 }
 
+ClienteEntity cliente = clienteRepository
+        .findById(pedido.getIdCliente().intValue())
+        .orElseThrow(
+                () -> ApiException.naoEncontrado("Cliente não encontrado.")
+        );
+
 * **Correlação:** Assegura a rastreabilidade operacional, vinculando o pedido de forma clara ao identificador do cliente (idCliente) e ao colaborador responsável pelo atendimento (nomeGerente).
 
-### **1.3 RN003 – Validação de Prazo e Antecedência Mínima (Itens/Pesos)**
+### **1.3 RN003 – Validação de Prazo e Antecedência Mínima **
 
 * **Requisito Vinculado:** RF003 – Registro e consulta de pedidos.  
 * **Classe:** com.gabicake.api.service.PedidoService  
 * **Método / Linhas Associadas:** registrar(...) e validarItens(List\<ItemPedido\> itens).  
   **trecho do código :  java**
 
-LocalDate hoje \= LocalDate.now();  
+LocalDate hoje = LocalDate.now();  
 if (pedido.getDataPrevista().toLocalDate().isBefore(hoje)) {  
     throw ApiException.validacao("A data prevista não pode ser anterior à data atual.");  
 }
 
 // Validação de peso e quantidade mínima para itens customizados/massas  
-if (item.getPeso() \!= null && item.getPeso().compareTo(new BigDecimal("2")) \< 0\) {  
-    throw ApiException.validacao("O peso de cada item, quando informado, deve ser no mínimo 2 kg.");  
+
+if (item.getPeso() != null && item.getPeso().compareTo(BigDecimal.ZERO) <= 0) {  
+    throw ApiException.validacao("peso de cada item, quando informado, deve ser maior que zero.");  
 }
 
 * **Correlação:** Valida restrições temporais (dataPrevista) e especificações de produção de massas,bolos e outros, assegurando limites operacionais viáveis para a confeitaria.
@@ -66,7 +84,7 @@ if (item.getPeso() \!= null && item.getPeso().compareTo(new BigDecimal("2")) \< 
 
 private void validarTransicaoDeStatus(String statusAtual, String novoStatus) {  
     // Regra: só pode cancelar se o status atual ainda for PENDENTE.  
-    if ("CANCELADO".equalsIgnoreCase(novoStatus) && \!"PENDENTE".equalsIgnoreCase(statusAtual)) {  
+    if ("CANCELADO".equalsIgnoreCase(novoStatus) && !"PENDENTE".equalsIgnoreCase(statusAtual)) {  
         throw ApiException.conflito("Só é possível cancelar um pedido que ainda esteja PENDENTE.");  
     }  
 }
@@ -80,17 +98,21 @@ private void validarTransicaoDeStatus(String statusAtual, String novoStatus) {
 * **Método / Linhas Associadas:** registrar(Pedido pedido) (validação condicional de modalidade).  
   **trecho do código :  java**
 
-if (\!"ENTREGA".equalsIgnoreCase(pedido.getFormaEntrega())  
-        && \!"RETIRADA".equalsIgnoreCase(pedido.getFormaEntrega())) {  
+if (!"ENTREGA".equalsIgnoreCase(pedido.getFormaEntrega())  
+        && !"RETIRADA".equalsIgnoreCase(pedido.getFormaEntrega())) {  
     throw ApiException.validacao("formaEntrega deve ser ENTREGA ou RETIRADA.");  
 }
 
 if ("ENTREGA".equalsIgnoreCase(pedido.getFormaEntrega())  
-        && (pedido.getEntregaBairro() \== null  
-            || pedido.getEntregaRua() \== null  
-            || pedido.getEntregaNumCasa() \== null)) {  
+        && (pedido.getEntregaBairro() == null  
+            || pedido.getEntregaRua() == null  
+            || pedido.getEntregaNumCasa() == null)) {  
     throw ApiException.validacao("entregaBairro, entregaRua e entregaNumCasa são obrigatórios quando formaEntrega for ENTREGA.");  
 }
+boolean dentroDoRaio = endereco.getBairro() != null
+        && bairrosAtendidos.stream().anyMatch(
+                b -> b.equalsIgnoreCase(endereco.getBairro().trim())
+        );
 
 * **Correlação:** Condiciona a obrigatoriedade dos dados logísticos à modalidade escolhida (ENTREGA vs RETIRADA), evitando falhas de despacho.
 

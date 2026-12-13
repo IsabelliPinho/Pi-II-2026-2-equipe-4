@@ -1,5 +1,18 @@
 package com.gabicake.api.service;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.gabicake.api.dto.LoginRequestDTO;
 import com.gabicake.api.dto.LoginResponseDTO;
 import com.gabicake.api.dto.UsuarioCadastroRequestDTO;
@@ -9,15 +22,6 @@ import com.gabicake.api.entity.UsuarioEntity;
 import com.gabicake.api.exception.ApiException;
 import com.gabicake.api.repository.PerfilRepository;
 import com.gabicake.api.repository.UsuarioRepository;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * Criação de usuários e login, sempre com a senha protegida por hash BCrypt.
@@ -39,6 +43,13 @@ public class UsuarioService {
     // Mensagem do RF012: igual para "login não existe", "senha errada" e "usuário inativo",
     // para não revelar a quem tenta entrar quais logins existem.
     static final String DADOS_DE_ACESSO_INVALIDOS = "Dados de acesso inválidos.";
+
+    // RN006: depois de MAX_TENTATIVAS_ERRADAS senhas erradas seguidas, o login fica bloqueado por
+    // BLOQUEIO_MINUTOS. Quando o bloqueio termina, a contagem de erros recomeça do zero.
+    private static final int MAX_TENTATIVAS_ERRADAS = 3;
+    private static final long BLOQUEIO_MINUTOS = 2;
+    static final String ACESSO_BLOQUEADO =
+            "Acesso temporariamente bloqueado por excesso de tentativas. Tente novamente em alguns minutos.";
 
     private final UsuarioRepository usuarioRepository;
     private final PerfilRepository perfilRepository;
@@ -70,7 +81,7 @@ public class UsuarioService {
         String nome = exigirTexto(dto.nome(), "nome", 120);
         String login = normalizarLogin(dto.login());
         validarSenha(dto.senha());
-        String nomePerfil = exigirTexto(dto.perfil(), "perfil", 30).toUpperCase();
+        String nomePerfil = exigirTexto(dto.perfil(), "perfil", 30).toUpperCase(Locale.ROOT);
 
         PerfilEntity perfil = perfilRepository.findByNome(nomePerfil)
                 .orElseThrow(() -> ApiException.validacao("Perfil inválido: " + nomePerfil + "."));
@@ -98,7 +109,9 @@ public class UsuarioService {
     }
 
     // POST /auth/login
-    @Transactional
+    // noRollbackFor: a falha de login é uma SecurityException; sem isso a transação seria desfeita
+    // junto com o erro e o contador de tentativas erradas (RN006) nunca ficaria gravado.
+    @Transactional(noRollbackFor = SecurityException.class)
     public LoginResponseDTO autenticar(LoginRequestDTO dto) {
         if (dto == null || dto.login() == null || dto.login().isBlank()
                 || dto.senha() == null || dto.senha().isEmpty()) {
@@ -110,17 +123,47 @@ public class UsuarioService {
             throw new SecurityException(DADOS_DE_ACESSO_INVALIDOS);
         }
 
-        Optional<UsuarioEntity> encontrado = usuarioRepository.findByLogin(dto.login().trim().toLowerCase());
+        // Lê já com trava de escrita na linha (SELECT ... FOR UPDATE): tentativas simultâneas para o
+        // mesmo login passam uma de cada vez, então o contador da RN006 não perde incrementos.
+        Optional<UsuarioEntity> encontrado =
+                usuarioRepository.buscarParaAutenticacao(dto.login().trim().toLowerCase(Locale.ROOT));
+        LocalDateTime agora = LocalDateTime.now();
+
+        if (encontrado.isPresent()) {
+            UsuarioEntity candidato = encontrado.get();
+            // RN006: com o acesso bloqueado, recusa tudo, inclusive a senha certa.
+            if (estaBloqueado(candidato, agora)) {
+                throw new SecurityException(ACESSO_BLOQUEADO);
+            }
+            // O bloqueio já terminou: a contagem de erros recomeça do zero.
+            if (candidato.getBloqueadoAte() != null) {
+                candidato.setBloqueadoAte(null);
+                candidato.setTentativasFalhas(0);
+                usuarioRepository.save(candidato);
+            }
+        }
 
         // Sempre faz UMA comparação de BCrypt, exista o usuário ou não.
         String hash = encontrado.map(UsuarioEntity::getSenhaHash).orElse(hashFicticio);
         boolean senhaConfere = passwordEncoder.matches(dto.senha(), hash);
+
+        // Senha errada de um usuário que existe conta como tentativa (RN006).
+        if (encontrado.isPresent() && !senhaConfere && registrarErro(encontrado.get(), agora)) {
+            throw new SecurityException(ACESSO_BLOQUEADO);
+        }
 
         if (encontrado.isEmpty() || !senhaConfere || !encontrado.get().isAtivo()) {
             throw new SecurityException(DADOS_DE_ACESSO_INVALIDOS);
         }
 
         UsuarioEntity usuario = encontrado.get();
+
+        // Acertou a senha: a contagem de erros volta a zero.
+        if (usuario.getTentativasFalhas() != 0) {
+            usuario.setTentativasFalhas(0);
+            usuario.setBloqueadoAte(null);
+            usuarioRepository.save(usuario);
+        }
 
         // Se o custo configurado aumentou desde que este hash foi criado, aproveita que a senha
         // acabou de ser digitada e regrava o hash com o custo atual.
@@ -130,6 +173,11 @@ public class UsuarioService {
         }
 
         List<String> perfis = nomesDosPerfis(usuario);
+        // Usuário sem nenhum perfil não tem o que acessar; antes isso estourava em perfis.get(0) (HTTP 500).
+        if (perfis.isEmpty()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Este usuário não tem perfil de acesso. Procure a gerente.");
+        }
         String perfilPrincipal = perfis.contains("GERENTE") ? "GERENTE" : perfis.get(0);
         String token = sessaoService.criar(usuario);
 
@@ -137,12 +185,28 @@ public class UsuarioService {
                 perfis, perfilPrincipal, token);
     }
 
+    private boolean estaBloqueado(UsuarioEntity usuario, LocalDateTime agora) {
+        return usuario.getBloqueadoAte() != null && usuario.getBloqueadoAte().isAfter(agora);
+    }
+
+    // Soma uma tentativa errada e grava. Devolve true se esta foi a que bloqueou o acesso.
+    private boolean registrarErro(UsuarioEntity usuario, LocalDateTime agora) {
+        int erros = usuario.getTentativasFalhas() + 1;
+        usuario.setTentativasFalhas(erros);
+        boolean bloqueou = erros >= MAX_TENTATIVAS_ERRADAS;
+        if (bloqueou) {
+            usuario.setBloqueadoAte(agora.plusMinutes(BLOQUEIO_MINUTOS));
+        }
+        usuarioRepository.save(usuario);
+        return bloqueou;
+    }
+
     private List<String> nomesDosPerfis(UsuarioEntity usuario) {
         return usuario.getPerfis().stream().map(PerfilEntity::getNome).sorted().toList();
     }
 
     private String normalizarLogin(String login) {
-        String normalizado = login == null ? "" : login.trim().toLowerCase();
+        String normalizado = login == null ? "" : login.trim().toLowerCase(Locale.ROOT);
         if (!LOGIN.matcher(normalizado).matches()) {
             throw ApiException.validacao(
                     "Login inválido. Use de 3 a 60 caracteres: letras, números, ponto, hífen ou sublinhado.");

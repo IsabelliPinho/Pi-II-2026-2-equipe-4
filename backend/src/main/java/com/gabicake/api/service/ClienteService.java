@@ -1,5 +1,6 @@
 package com.gabicake.api.service;
 
+import java.sql.SQLException;
 import java.util.List;
 
 import org.hibernate.JDBCException;
@@ -7,6 +8,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.gabicake.api.dto.ClienteBuscaResponseDTO;
 import com.gabicake.api.entity.ClienteEntity;
@@ -49,6 +51,16 @@ public class ClienteService {
                 List.of(c.getTelefone())
             ))
             .toList();
+    }
+    public Cliente buscarPorId(Long id) {
+        if (id == null || id <= 0) {
+            throw ApiException.validacao("O ID do cliente deve ser maior que zero.");
+        }
+
+        ClienteEntity entity = repository.findById(idDeCliente(id))
+            .orElseThrow(() -> ApiException.naoEncontrado("Cliente não encontrado."));
+
+        return converterParaModelo(entity);
     }
 
     public Cliente cadastrar(Cliente clienteDto) {
@@ -125,5 +137,66 @@ public class ClienteService {
             }
             throw e;
         }
+    }
+    @Transactional
+    public void deletar(Long id) {
+        if (id == null || id <= 0) {
+            throw ApiException.validacao("O ID do cliente deve ser maior que zero.");
+        }
+
+        ClienteEntity entity = repository.findById(idDeCliente(id))
+            .orElseThrow(() -> ApiException.naoEncontrado("Cliente não encontrado."));
+
+        try {
+            repository.delete(entity);
+            repository.flush();
+        } catch (DataIntegrityViolationException e) {
+            if (possuiViolacaoDeChaveEstrangeira(e)) {
+                throw ApiException.conflito(
+                    "Não é possível excluir o cliente pois existem pedidos vinculados a ele."
+                );
+            }
+            throw e;
+        }
+    }
+
+    // Long -> Integer sem truncar: antes, DELETE /clientes/4294967297 apagava o cliente 1.
+    private static int idDeCliente(Long id) {
+        if (id > Integer.MAX_VALUE) {
+            throw ApiException.naoEncontrado("Cliente não encontrado.");
+        }
+        return id.intValue();
+    }
+
+    private Cliente converterParaModelo(ClienteEntity entity) {
+        Cliente clienteRetorno = new Cliente();
+        clienteRetorno.setId(entity.getId().longValue());
+        clienteRetorno.setNome(entity.getNome());
+        clienteRetorno.setTelefones(
+            entity.getTelefone() != null ? List.of(entity.getTelefone()) : List.of()
+        );
+        clienteRetorno.setRua(entity.getRua());
+        clienteRetorno.setNumCasa(entity.getNumCasa());
+        clienteRetorno.setBairro(entity.getBairro());
+        clienteRetorno.setCep(entity.getCep());
+        return clienteRetorno;
+    }
+
+    /**
+     * @param throwable
+     * @return
+     */
+    private boolean possuiViolacaoDeChaveEstrangeira(Throwable throwable) {
+        Throwable atual = throwable;
+        while (atual != null) {
+            if (atual instanceof JDBCException jdbcEx && "23503".equals(jdbcEx.getSQLState())) {
+                return true;
+            }
+            if (atual instanceof SQLException sqlEx && "23503".equals(sqlEx.getSQLState())) {
+                return true;
+            }
+            atual = atual.getCause();
+        }
+        return false;
     }
 }

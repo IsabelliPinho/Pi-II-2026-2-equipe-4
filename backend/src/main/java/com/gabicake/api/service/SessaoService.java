@@ -28,6 +28,8 @@ public class SessaoService {
 
     static final long DURACAO_HORAS = 8;
     static final long INATIVIDADE_MINUTOS = 30;
+    /** Sessões vencidas, inativas ou revogadas há mais que isso são apagadas no próximo login. */
+    static final long RETENCAO_DIAS = 7;
 
     private final SessaoRepository repository;
     private final SecureRandom random = new SecureRandom();
@@ -44,6 +46,8 @@ public class SessaoService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 
         LocalDateTime agora = LocalDateTime.now();
+        // Sem isso a tabela sessao só cresce: cada login deixa uma linha para sempre.
+        repository.apagarEncerradasAntes(agora.minusDays(RETENCAO_DIAS));
         SessaoEntity sessao = new SessaoEntity();
         sessao.setUsuario(usuario);
         sessao.setTokenHash(hash(token));
@@ -66,7 +70,8 @@ public class SessaoService {
                     s.setUltimoAcessoEm(agora);
                     UsuarioEntity u = s.getUsuario();
                     return new UsuarioAutenticado(u.getId(), u.getLogin(), u.getNome(),
-                            u.getPerfis().stream().map(PerfilEntity::getNome).collect(Collectors.toSet()));
+                            u.getPerfis().stream().map(PerfilEntity::getNome).collect(Collectors.toSet()),
+                            u.getGerenteId());
                 });
     }
 

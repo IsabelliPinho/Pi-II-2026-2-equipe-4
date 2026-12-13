@@ -1,0 +1,95 @@
+EVIDENCIA: SISTEMA SUBINDO A PARTIR DE UM CLONE NOVO, APENAS COM DOCKER (v1.0)
+==============================================================================
+
+Data: 05/12/2026
+Responsavel: Backend 3
+Versao testada: tag v1.0 (commit 15ebeb7, branch main)
+Ambiente: Windows, Git Bash, Docker Desktop (Docker Compose v2)
+Dados: somente sinteticos (seed de demonstracao do projeto). Token mascarado.
+
+Objetivo
+--------
+Comprovar que um clone novo do repositorio na versao v1.0, usando apenas Git e
+Docker, sobe banco, backend e frontend sem nenhuma instalacao adicional (Java,
+Maven, Node ou PostgreSQL) e sem reaproveitar dados de outro ambiente.
+
+Isolamento do teste
+-------------------
+O docker-compose.yml define "name: gabicake". Um clone em outra pasta usaria o
+mesmo volume do ambiente de desenvolvimento. Por isso o teste usou o nome de
+projeto "-p gabicake-teste", que cria rede e volume proprios
+(gabicake-teste_db_data), com banco realmente vazio na partida.
+
+As portas 8080, 3000 e 5432 sao as mesmas do ambiente de desenvolvimento.
+Ele precisa estar parado durante o teste. Com ele ligado, a subida falha com
+"Bind for 0.0.0.0:5432 failed: port is already allocated".
+
+Passos executados
+-----------------
+1. docker compose down                     (ambiente de desenvolvimento, libera as portas)
+2. git clone --branch v1.0 --depth 1 https://github.com/IsabelliPinho/Pi-II-2026-2-equipe-4.git teste-clone
+3. cd teste-clone && cp .env.example .env  (sem editar nenhum valor)
+4. docker compose -p gabicake-teste up --build -d
+
+Resultado da subida
+-------------------
+Tempo total do comando: 10 s (as camadas de Maven e npm estavam em cache do
+Docker nesta maquina; em uma maquina sem cache o primeiro build baixa as
+dependencias e leva alguns minutos).
+
+ Image gabicake-teste-backend       Built
+ Image gabicake-teste-frontend      Built
+ Network gabicake-teste_default     Created
+ Volume gabicake-teste_db_data      Created
+ Container gabicake-teste-db-1       Healthy
+ Container gabicake-teste-backend-1  Started
+ Container gabicake-teste-frontend-1 Started
+
+Verificacoes
+------------
+Versao do clone: tag v1.0, commit 15ebeb7
+
+docker compose -p gabicake-teste ps
+  backend   Up   0.0.0.0:8080->8080/tcp
+  db        Up (healthy)   0.0.0.0:5432->5432/tcp
+  frontend  Up   0.0.0.0:3000->80/tcp
+
+GET http://localhost:8080/actuator/health
+  {"groups":["liveness","readiness"],"status":"UP"}
+
+POST http://localhost:8080/auth/login   (usuario de demonstracao do seed)
+  {"id":1,"nome":"Gabriela Almeida","login":"gabriela.almeida","perfis":["GERENTE"],"perfil":"GERENTE","token":"***"}
+
+GET http://localhost:3000
+  front: 200
+
+Autorizacao no ambiente limpo
+-----------------------------
+GET /listar/produtos sem token   -> 401
+GET /listar/produtos com token   -> 200
+
+Bloqueio de login apos 3 senhas erradas (RF012 / RN006)
+-------------------------------------------------------
+Usuario de demonstracao: paulo.ribeiro
+1a senha errada  -> {"error":"NAO_AUTORIZADO","message":"Dados de acesso inválidos."}
+2a senha errada  -> {"error":"NAO_AUTORIZADO","message":"Dados de acesso inválidos."}
+3a senha errada  -> {"error":"NAO_AUTORIZADO","message":"Acesso temporariamente bloqueado por excesso de tentativas. Tente novamente em alguns minutos."}
+4a tentativa, com a senha CERTA, durante o bloqueio
+                 -> {"error":"NAO_AUTORIZADO","message":"Acesso temporariamente bloqueado por excesso de tentativas. Tente novamente em alguns minutos."}
+
+Banco criado pelos scripts de db/init (sem intervencao manual)
+--------------------------------------------------------------
+\dt  ->  10 tabelas: cliente, configuracao_loja, gerente, item_pedido, pedido,
+         perfil, produto, sessao, usuario, usuario_perfil
+SELECT count(*) FROM usuario  ->  13
+
+Limpeza
+-------
+docker compose -p gabicake-teste down -v   (remove somente o volume do teste)
+docker compose up --build -d               (ambiente de desenvolvimento restaurado)
+
+Conclusao
+---------
+APROVADO. Na versao v1.0, o sistema sobe do zero a partir de um clone novo,
+usando apenas Docker, com banco, backend, frontend, schema, seed, autorizacao
+e bloqueio de login funcionando.

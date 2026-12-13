@@ -1,186 +1,151 @@
 # Gabi Cake
 
-Sistema de gestão de pedidos para a loja de bolos Gabi Cake, desenvolvido na disciplina de Projeto Integrador (UFC Crateús, 2026.2) pela Equipe 4.
+Sistema de gestão de pedidos da loja de bolos Gabi Cake, desenvolvido pela Equipe 4 na disciplina de Projeto Integrador (UFC Crateús, 2026.2).
 
-O sistema permite à gerente da loja cadastrar clientes, registrar e acompanhar pedidos, controlar entregas e retiradas e consultar a agenda de encomendas.
+A gerente e a funcionária da loja cadastram clientes, registram e acompanham pedidos, consultam a agenda de encomendas e recebem lembretes de prazos. A gerente também acessa o controle financeiro e é a única que pode cancelar pedidos.
 
-> **Status:** Sprint 1 concluída (esqueleto em containers). Sprint 2 em andamento: o banco já tem as tabelas do MER e dados de teste, e as rotas `GET /listar/produtos` e `GET /clientes/busca` consultam o PostgreSQL. As demais rotas ainda usam dados fixos.
+Versão: v1.0 (entrega da Sprint 6).
 
-## Tecnologias
+Sistema publicado para o cliente: https://gabicake-mu.vercel.app (detalhes em [docs/deploy.md](docs/deploy.md)).
 
-| Camada | Tecnologia |
-|---|---|
-| Backend | Java 25, Spring Boot, Hibernate (JPA) |
-| Banco de dados | PostgreSQL 16 |
-| Frontend | Aplicação web (Node.js no build, servida por nginx) |
-| Infraestrutura | Docker e Docker Compose |
+## Como abrir o sistema na sua máquina
+
+Pré-requisitos: [Git](https://git-scm.com/) e [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado e **aberto**. Não é preciso instalar Java, Node nem PostgreSQL: tudo roda dentro dos containers.
+
+```bash
+git clone https://github.com/IsabelliPinho/Pi-II-2026-2-equipe-4.git
+cd Pi-II-2026-2-equipe-4
+cp .env.example .env
+docker compose up --build -d
+```
+
+No PowerShell, troque o terceiro comando por `Copy-Item .env.example .env`.
+
+Espere de 1 a 2 minutos (o primeiro build leva alguns minutos, porque baixa as dependências) e abra **http://localhost:3000**.
+
+| Conta de demonstração | Perfil | Login | Senha |
+|---|---|---|---|
+| Gerente | GERENTE | `gabriela.almeida` | `Senha@123` |
+| Funcionária | FUNCIONARIO | `marina.costa` | `Senha@123` |
+
+Essas contas e a senha existem só no ambiente local (dados sintéticos do seed). No ambiente do cliente as senhas são outras.
+
+Atenção a três erros comuns:
+
+- Rode os comandos na **raiz** do repositório, onde está o `docker-compose.yml`. O sistema precisa dos três containers juntos (banco, backend e front); subir só a pasta `frontend` não funciona.
+- Use a branch `main` atualizada (`git checkout main && git pull`). Branches antigas têm outro `.env.example` e outro banco.
+- A porta do front é a **3000**. A porta 6080 era de uma versão antiga do projeto.
+
+O passo a passo completo, com solução de problemas, está em [docs/kt/subir-do-zero.md](docs/kt/subir-do-zero.md).
+
+## Tecnologias e versões
+
+| Camada | Tecnologia | Versão |
+|---|---|---|
+| Backend | Java, Spring Boot, Hibernate (JPA) | Java 25, Spring Boot 4.1.1 |
+| Banco de dados | PostgreSQL (imagem `postgres:16-alpine`) | 16 |
+| Frontend | React com Vite, servido por nginx | Node 22 no build, `nginx:alpine` |
+| Autenticação | Token de sessão opaco; senhas com BCrypt (`spring-security-crypto`) | |
+| Documentação da API | springdoc (Swagger) | `/swagger-ui/index.html` |
+| Testes do backend | JUnit 5 e H2 em memória | |
+| Infraestrutura | Docker e Docker Compose v2 | |
+| Ambiente do cliente | Vercel (front), Render (back-end), Supabase (banco) | planos gratuitos |
 
 ## Estrutura do repositório
 
 ```
 .
-├── backend/                # API Spring Boot
+├── backend/                      # API Spring Boot
 │   ├── src/main/java/com/gabicake/api/
 │   │   ├── ApiApplication.java   # classe principal
-│   │   ├── config/               # CORS
-│   │   ├── controller/
-│   │   ├── dto/
+│   │   ├── config/               # CORS, autenticação, OpenAPI, hash de senha
+│   │   ├── controller/           # rotas HTTP
+│   │   ├── dto/                  # objetos de entrada e saída
 │   │   ├── entity/               # entidades JPA (tabelas do banco)
-│   │   ├── exception/
-│   │   ├── model/
+│   │   ├── exception/            # erros e tratamento global
+│   │   ├── model/                # modelos dos contratos JSON
 │   │   ├── repository/           # acesso ao banco (Spring Data)
-│   │   ├── service/
-│   │   └── store/                # dados fixos (mock) das rotas ainda não ligadas ao banco
+│   │   ├── security/             # interceptor de autorização, perfis e matriz de acesso
+│   │   └── service/              # regras de negócio
 │   ├── src/main/resources/application.properties
+│   ├── src/test/                 # testes automatizados
 │   ├── Dockerfile
 │   └── pom.xml
-├── frontend/               # Aplicação web (Node + nginx)
+├── frontend/                     # aplicação web (React + Vite)
+│   ├── src/                      # pages, components, services (API), utils, styles
+│   ├── Dockerfile
+│   └── nginx.conf                # serve o front e encaminha /api para o backend
 ├── db/
-│   ├── init/
-│   │   ├── 01-schema.sql             # tabelas, chaves e restrições (a partir do MER)
-│   │   ├── 02-seed.sql               # dados sintéticos para demonstração
-│   │   ├── 03-indices.sql            # índices de busca
-│   │   ├── 04-usuarios-perfis.sql    # tabelas de usuário e perfil; gerentes viram usuários
-│   │   ├── 05-senha-hash-gerente.sql # senha de gerente aceita só hash BCrypt
-│   │   ├── 06-seed-usuarios.sql      # usuários de teste de todos os perfis
-│   │   ├── 07-requisitos-essenciais.sql
-│   │   └── 08-unicidade-cadastros.sql
-│   ├── rollback/                     # desfazem as migrations
-│   ├── testes/                       # baterias de teste do banco (integridade, senhas, seed)
-│   └── verificar.sql                 # consultas de conferência do banco
-├── docs/                   # Requisitos, MER, contrato da API, casos de teste, guia de QA
-├── docker-compose.yml      # Sobe banco, backend e frontend
-├── .env.example            # Modelo das variáveis de ambiente
+│   ├── init/                     # scripts 01 a 08, executados em ordem na 1ª criação do banco
+│   ├── seed/                     # seed de demonstração final (09)
+│   ├── rollback/                 # desfazem as migrações
+│   ├── perf/                     # material de desempenho e índices
+│   ├── testes/                   # baterias de teste do banco
+│   └── verificar.sql             # consultas de conferência
+├── docs/                         # requisitos, contrato da API, deploy, evidências e o KT
+│   └── kt/                       # documentos de transferência de conhecimento
+├── scripts/                      # backup.sh, restore.sh, testar-autorizacao.sh
+├── .github/workflows/            # CI (testes e subida do zero)
+├── docker-compose.yml            # sobe banco, backend e frontend
+├── .env.example                  # modelo das variáveis de ambiente
 └── README.md
 ```
 
-## Pré-requisitos
+## Perfis de acesso
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado e **aberto** (inclui o Docker Compose)
-- [Git](https://git-scm.com/)
-
-Não é necessário instalar Java, Maven nem PostgreSQL: tudo roda dentro dos containers.
-
-## Como rodar
-
-**1. Clone o repositório**
-
-```bash
-git clone https://github.com/IsabelliPinho/Pi-II-2026-2-equipe-4.git
-cd Pi-II-2026-2-equipe-4
-```
-
-**2. Crie o arquivo `.env`**
-
-```bash
-cp .env.example .env
-```
-
-Abra o `.env` e troque o valor de `POSTGRES_PASSWORD` por uma senha própria. O `.env` nunca vai para o Git (está no `.gitignore`).
-
-**3. Suba os serviços**
-
-```bash
-docker compose up --build db backend
-```
-
-Para subir também o frontend, use `docker compose up --build` (sem listar serviços).
-
-A primeira execução demora alguns minutos, porque baixa as imagens e as dependências do Maven.
-
-**4. Confira se funcionou**
-
-Abra no navegador:
-
-```
-http://localhost:8080/actuator/health
-```
-
-A resposta esperada é `{"status":"UP"}`. Esse resultado indica que o backend está de pé e conectado ao banco.
-
-## Variáveis de ambiente
-
-Definidas no arquivo `.env` (modelo em `.env.example`):
-
-| Variável | O que faz | Valor padrão |
-|---|---|---|
-| `APP_TZ` | Fuso horário usado por banco, backend e frontend. Evita horários deslocados na agenda | `America/Fortaleza` |
-| `POSTGRES_DB` | Nome do banco de dados | `gabicake` |
-| `POSTGRES_USER` | Usuário do banco (o backend usa o mesmo) | `gabicake` |
-| `POSTGRES_PASSWORD` | Senha do banco. **Obrigatória**: troque o valor de exemplo | `troque_esta_senha` |
-| `DB_HOST_PORT` | Porta do seu computador para acessar o banco (DBeaver, pgAdmin, psql) | `5432` |
-| `BACKEND_PORT` | Porta da API | `8080` |
-| `FRONTEND_PORT` | Porta para acessar o frontend no navegador | `3000` |
-
-O `docker-compose.yml` repassa ao backend os dados de conexão como `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`, que o Spring Boot reconhece automaticamente. Dentro do Docker, o backend acessa o banco pelo nome do serviço (`db`), e não por `localhost`.
-
-O frontend é servido pelo nginx na porta 3000, e a API fica na porta 8080. O navegador chama a API diretamente em `http://localhost:8080`, e o backend libera essa origem (`localhost:3000`) por CORS, na classe `CorsConfig`.
-
-## Endereços
-
-| Serviço | Endereço |
+| Perfil | O que pode |
 |---|---|
-| Saúde da API | http://localhost:8080/actuator/health |
-| Banco de dados (cliente externo) | `localhost:5432` (usuário e senha do `.env`) |
-| Frontend | http://localhost:3000 |
-| Lista de produtos (vem do banco) | http://localhost:8080/listar/produtos |
-| Busca de clientes (vem do banco) | http://localhost:8080/clientes/busca?busca=mar |
+| Sem login | Apenas a tela de login |
+| FUNCIONARIO | Clientes, produtos, pedidos (criar e alterar), agenda e lembretes. Não acessa o financeiro e não cancela pedidos |
+| GERENTE | Tudo do funcionário, mais o controle financeiro e o cancelamento de pedidos |
 
-## Banco de dados
+Rotas sem token respondem 401; rotas sem permissão para o perfil respondem 403. Detalhes em [docs/autorizacao.md](docs/autorizacao.md) e no [Documento de RNs e Perfis de Acesso](docs/Documento%20de%20RNs%20e%20Perfis%20de%20Acesso.pdf).
 
-- O PostgreSQL cria o banco e o usuário na primeira inicialização, a partir das variáveis do `.env`.
-- Os arquivos da pasta `db/init` são executados em ordem, **apenas na primeira inicialização**, quando o volume `db_data` está vazio: o `01-schema.sql` cria as tabelas (`cliente`, `gerente`, `produto`, `pedido` e `item_pedido`, com chaves primárias, estrangeiras e restrições) e o `02-seed.sql` insere os dados de teste (10 ou mais linhas por tabela). Os arquivos seguintes criam os índices (`03`), as tabelas de usuários e perfis (`04`), a trava de hash nas senhas de gerente (`05`) e os usuários de teste de todos os perfis (`06`, senha de demonstração `Senha@123`, gravada só como hash BCrypt).
-- Os dados ficam no volume `db_data` e **persistem** entre `docker compose down` e `up`.
-- O Hibernate está em modo `validate` (definido no `docker-compose.yml`): ele não cria nem altera tabelas, apenas confere se as entidades batem com o banco. Uma entidade com coluna ou tipo errado impede o backend de iniciar.
-- O arquivo `db/verificar.sql` reúne consultas de conferência (contagens, junções e testes de integridade que devem falhar de propósito).
+## Escopo entregue
 
-## Comandos úteis
-
-| O que fazer | Comando |
-|---|---|
-| Subir em segundo plano | `docker compose up -d db backend` |
-| Ver o que está rodando | `docker compose ps` |
-| Ver os logs do backend | `docker compose logs -f backend` |
-| Parar os containers (mantém os dados) | `docker compose down` |
-| Parar e **apagar os dados do banco** | `docker compose down -v` |
-| Recompilar o backend | `docker compose up --build backend` |
-| Listar as tabelas do banco | `docker compose exec db psql -U gabicake -d gabicake -c "\dt"` |
-| Rodar as consultas de conferência | `docker compose exec -T db psql -U gabicake -d gabicake < db/verificar.sql` |
-
-### Aplicar a migração 08 em um banco existente
-
-Execute após a migração 07, usando o volume atual do banco.
-
-```bash
-docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-    < db/init/08-unicidade-cadastros.sql
-```
-
-No Supabase, execute o conteúdo de `db/init/08-unicidade-cadastros.sql` no SQL Editor do projeto. Se houver registros conflitantes, a migração é revertida integralmente e informa a tabela e os IDs do primeiro conflito. Confira os dados e seus vínculos antes de reaplicar.
-
-Bancos novos executam a migração 08 na inicialização.
+Dos 12 requisitos funcionais, 8 estão implementados, 3 parcialmente (RF003, RF005 e RF010) e 1 não foi implementado (RF011, raio de entrega). O motivo de cada um está na [Situação Final dos RFs](docs/Situa%C3%A7%C3%A3o%20Final%20dos%20RFs.md), e o que ficou de fora está no [Backlog de Continuidade](docs/Backlog%20de%20Continuidade.pdf).
 
 ## Rotas da API
 
-| Rota | De onde vêm os dados |
+| Área | Rotas |
 |---|---|
-| `GET /listar/produtos` | PostgreSQL |
-| `GET /clientes/busca` | PostgreSQL (o banco guarda um telefone por cliente, e a resposta o devolve como lista de um item) |
-| `POST /clientes/cadastro`, `/pedidos/...` | Dados fixos (em memória), ainda não ligados ao banco |
+| Autenticação | `POST /auth/login`, `POST /auth/logout` |
+| Clientes | `GET /clientes/busca`, `GET /clientes/{id}`, `POST /clientes/cadastro`, `DELETE /clientes/{id}` |
+| Produtos | `GET /listar/produtos` |
+| Pedidos | `GET /pedidos/consulta`, `GET /pedidos/{id}`, `POST /pedidos/cadastro`, `PATCH /pedidos/{id}` |
+| Agenda e lembretes | `GET /agenda`, `GET /lembretes/pedidos-proximos` |
+| Entrega | `POST /verificar/entrega` |
+| Financeiro | `GET /financeiro/acesso` |
+| Usuários | `POST /usuarios/cadastro` |
 
-O contrato completo está em `docs/`.
+O contrato completo (entradas, saídas e erros) está em [Definição de Contrato da API](docs/Defini%C3%A7%C3%A3o%20de%20Contrato%20da%20API.md). Com o sistema no ar, a documentação interativa fica em http://localhost:8080/swagger-ui/index.html.
 
-## Documentação
+## Documentação e KT
 
-A pasta [`docs/`](docs/) reúne o documento de requisitos, o relatório de análise de requisitos funcionais, o modelo entidade-relacionamento (`ER.drawio`), a definição do contrato da API, os casos de teste e o guia de QA (`GUIA-QA.md`), com o roteiro para subir o ambiente e verificar o sistema.
+O KT (transferência de conhecimento) fica em [docs/kt/](docs/kt/), um arquivo por assunto.
+
+| Para quê | Documento |
+|---|---|
+| Subir o sistema do zero | [subir-do-zero.md](docs/kt/subir-do-zero.md) |
+| O que faz cada variável de ambiente | [variaveis-de-ambiente.md](docs/kt/variaveis-de-ambiente.md) |
+| Integração contínua (CI) | [ci.md](docs/kt/ci.md) |
+| Logs | [logs.md](docs/kt/logs.md) |
+| Criar usuário e perfil | [usuarios-e-perfis.md](docs/kt/usuarios-e-perfis.md) |
+| Trocar senhas e chaves | [senhas-e-chaves.md](docs/kt/senhas-e-chaves.md) |
+| Arquitetura, regras de negócio, testes e novas rotas | [backend.md](docs/kt/backend.md) |
+| Telas, rotas que consomem e perfis | [mapeamento-telas.md](docs/kt/mapeamento-telas.md) |
+| Padrões visuais e protótipo | [interface.md](docs/kt/interface.md) |
+| Banco: MER, dicionário, migrações, seed e backup | [mer-final.md](docs/kt/mer-final.md), [dicionario-de-dados.md](docs/kt/dicionario-de-dados.md), [migracoes.md](docs/kt/migracoes.md), [seed.md](docs/kt/seed.md), [backup-restauracao.md](docs/kt/backup-restauracao.md) |
+
+Outros documentos: [Deploy no ambiente do cliente](docs/deploy.md), [Documento de Requisitos](docs/Documento%20de%20Requisitos.pdf), [Matriz de Rastreabilidade](docs/Matriz%20de%20Rastreabilidade.md), [GUIA-QA](docs/GUIA-QA.md) e as evidências em [docs/evidencias/](docs/evidencias/).
 
 ## Como contribuir
 
 1. Atualize a `main`: `git checkout main && git pull origin main`
 2. Crie uma branch a partir dela: `git checkout -b feature/nome-da-tarefa`
-3. Faça commits pequenos, seguindo o padrão `tipo(escopo): descrição` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`)
+3. Faça commits pequenos, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`)
 4. Envie a branch: `git push -u origin feature/nome-da-tarefa`
-5. Abra um Pull Request para a `main` e peça revisão de alguém da equipe
+5. Abra um Pull Request para a `main` e peça revisão de alguém da equipe. O CI roda sozinho no PR
 
 Não faça push direto na `main` e nunca commite o `.env`.
 
@@ -188,4 +153,10 @@ Não faça push direto na `main` e nunca commite o `.env`.
 
 Equipe 4, Projeto Integrador II, UFC Crateús.
 
-<!-- Preencher com os nomes dos integrantes e seus papéis -->
+| Papel | Integrante |
+|---|---|
+| Backend 1 (banco de dados) | Warley Alves |
+| Backend 2 (rotas e Swagger) | Sanara Carvalho |
+| Backend 3 (infraestrutura, autorização e deploy) | Kauê Alves de Souza |
+
+<!-- Completar com os demais integrantes (Requisitos, Design, Frontend 1, 2 e 3, QA). -->

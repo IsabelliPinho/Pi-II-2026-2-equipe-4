@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import { cadastrarPedido, logout } from "./services/api";
@@ -7,7 +6,8 @@ import {
     EVENTO_SESSAO_EXPIRADA,
     estaAutenticado,
     limparSessao,
-    obterPerfil
+    obterPerfil,
+    obterSessao
 } from "./services/auth";
 
 import {
@@ -163,7 +163,8 @@ function App() {
 
             const dadosPedido = {
                 idCliente: clienteCadastrado.id,
-                nomeGerente: "Gabriela",
+                // Quem está logado, e não um nome fixo: antes todo pedido saía em nome da "Gabriela".
+                nomeGerente: obterSessao()?.nome || obterSessao()?.login,
                 dataPrevista: calcularDataPrevista(),
                 formaEntrega: ehEntrega ? "ENTREGA" : "RETIRADA",
                 ...(ehEntrega && {
