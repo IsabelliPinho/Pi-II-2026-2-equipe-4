@@ -1,6 +1,40 @@
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import "../styles/Clientes.css";
-import { buscarClientes, consultarPedidos } from "../services/api";
+import {
+    buscarClientePorId,
+    buscarClientes,
+    cadastrarCliente,
+    consultarPedidos,
+    excluirCliente
+} from "../services/api";
+import { obterPerfil } from "../services/auth";
+import { podeExcluirCliente } from "../utils/Permissoes";
+
+const FORM_VAZIO = {
+    nome: "",
+    telefone: "",
+    rua: "",
+    numCasa: "",
+    bairro: "",
+    cep: ""
+};
+
+function formatarTelefone(valor) {
+    const numeros = valor.replace(/\D/g, "").slice(0, 11);
+
+    if (numeros.length <= 2) return numeros.length ? `(${numeros}` : "";
+    if (numeros.length <= 6) return `(${numeros.slice(0, 2)}) ${numeros.slice(2)}`;
+    if (numeros.length <= 10) {
+        return `(${numeros.slice(0, 2)}) ${numeros.slice(2, 6)}-${numeros.slice(6)}`;
+    }
+
+    return `(${numeros.slice(0, 2)}) ${numeros.slice(2, 7)}-${numeros.slice(7)}`;
+}
+
+function formatarCep(valor) {
+    const numeros = valor.replace(/\D/g, "").slice(0, 8);
+    return numeros.length > 5 ? `${numeros.slice(0, 5)}-${numeros.slice(5)}` : numeros;
+}
 
 function Clientes({
     abrirDashboard,
@@ -18,6 +52,12 @@ function Clientes({
     const [erro, setErro] = useState("");
     const [tentativa, setTentativa] = useState(0);
     const [contagem, setContagem] = useState(null);
+    const [modal, setModal] = useState(null); // "cadastrar" | "visualizar" | "excluir"
+    const [clienteAtivo, setClienteAtivo] = useState(null);
+    const [form, setForm] = useState(FORM_VAZIO);
+    const [erroModal, setErroModal] = useState("");
+    const [ocupado, setOcupado] = useState(false);
+    const [aviso, setAviso] = useState("");
 
     const termoCurto =
         termo.trim().length > 0 && termo.trim().length < 3;
@@ -105,11 +145,120 @@ function Clientes({
         setTentativa((atual) => atual + 1);
     }
 
+        function fecharModal() {
+        if (ocupado) return;
+        setModal(null);
+        setClienteAtivo(null);
+        setErroModal("");
+    }
+
+    function abrirCadastro() {
+        setForm(FORM_VAZIO);
+        setErroModal("");
+        setAviso("");
+        setModal("cadastrar");
+    }
+
+    function alterarForm(campo, valor) {
+        setForm((atual) => ({ ...atual, [campo]: valor }));
+    }
+
+    async function salvarCadastro(evento) {
+        evento.preventDefault();
+        if (ocupado) return;
+
+        setErroModal("");
+
+        if (!form.nome.trim() || !form.rua.trim() || !form.numCasa.trim() || !form.bairro.trim()) {
+            setErroModal("Preencha nome, endereço, número e bairro.");
+            return;
+        }
+
+        if (form.telefone.replace(/\D/g, "").length < 10) {
+            setErroModal("Informe um telefone válido com DDD.");
+            return;
+        }
+
+        if (!/^\d{5}-\d{3}$/.test(form.cep)) {
+            setErroModal("Informe o CEP no formato 00000-000.");
+            return;
+        }
+
+        setOcupado(true);
+
+        try {
+            await cadastrarCliente({
+                nome: form.nome.trim(),
+                telefones: [form.telefone],
+                rua: form.rua.trim(),
+                numCasa: form.numCasa.trim(),
+                bairro: form.bairro.trim(),
+                cep: form.cep
+            });
+
+            setOcupado(false);
+            setModal(null);
+            setAviso("Cliente cadastrado com sucesso.");
+            tentarNovamente();
+        } catch (e) {
+            setErroModal(
+                e.codigo === "DUPLICATE_CLIENT"
+                    ? "Este cliente já está cadastrado."
+                    : e.message || "Não foi possível cadastrar o cliente."
+            );
+            setOcupado(false);
+        }
+    }
+
+    async function abrirVisualizar(cliente) {
+        setAviso("");
+        setErroModal("");
+        setClienteAtivo(cliente);
+        setModal("visualizar");
+
+        try {
+            const completo = await buscarClientePorId(cliente.id);
+            setClienteAtivo({ ...cliente, ...completo });
+        } catch (e) {
+            setErroModal(e.message || "Não foi possível carregar todos os dados do cliente.");
+        }
+    }
+
+    function abrirExcluir(cliente) {
+        setAviso("");
+        setErroModal("");
+        setClienteAtivo(cliente);
+        setModal("excluir");
+    }
+
+    async function confirmarExclusao() {
+        if (ocupado || !clienteAtivo) return;
+
+        setOcupado(true);
+        setErroModal("");
+
+        try {
+            await excluirCliente(clienteAtivo.id);
+
+            setOcupado(false);
+            setModal(null);
+            setAviso(`Cliente ${clienteAtivo.nome} excluído com sucesso.`);
+            setClienteAtivo(null);
+            tentarNovamente();
+        } catch (e) {
+            setErroModal(e.message || "Não foi possível excluir o cliente.");
+            setOcupado(false);
+        }
+    }
+
     return (
         <div className="clientes-container">
 
             <main className="clientes-main">
                 <h1>Clientes</h1>
+                {aviso && (
+                    <p className="clientes-aviso" role="status">{aviso}</p>
+                )}
 
                 <div className="clientes-acoes">
                     <div className="campo-pesquisa">
@@ -142,11 +291,7 @@ function Clientes({
                     <button
                         className="botao-cadastrar"
                         type="button"
-                        onClick={() => {
-                            alert(
-                                "A tela de cadastro de clientes ainda não está conectada."
-                            );
-                        }}
+                        onClick={abrirCadastro}
                     >
                         <span>Cadastrar</span>
 
@@ -256,11 +401,7 @@ function Clientes({
                                         type="button"
                                         title="Visualizar cliente"
                                         aria-label={`Visualizar cliente ${cliente.nome}`}
-                                        onClick={() => {
-                                            alert(
-                                                "A visualização de detalhes do cliente ainda não está conectada."
-                                            );
-                                        }}
+                                        onClick={() => abrirVisualizar(cliente)}
                                     >
                                         <svg
                                             viewBox="0 0 24 24"
@@ -275,17 +416,14 @@ function Clientes({
                                             <circle cx="12" cy="12" r="2.8" />
                                         </svg>
                                     </button>
-
+                        
+                        {podeExcluirCliente(obterPerfil()) && (
                                     <button
                                         className="botao-excluir"
                                         type="button"
                                         title="Excluir cliente"
                                         aria-label={`Excluir cliente ${cliente.nome}`}
-                                        onClick={() => {
-                                            alert(
-                                                "A exclusão de clientes ainda não está conectada ao backend."
-                                            );
-                                        }}
+                                        onClick={() => abrirExcluir(cliente)}
                                     >
                                         <svg
                                             viewBox="0 0 24 24"
@@ -303,10 +441,167 @@ function Clientes({
                                             <line x1="14" y1="11" x2="14" y2="18" />
                                         </svg>
                                     </button>
+                                    )}
                                 </div>
                             </div>
                         ))}
                 </div>
+                        {modal && (
+                <div className="clientes-modal-fundo" onClick={fecharModal}>
+                    <div
+                        className="clientes-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {modal === "cadastrar" && (
+                            <form onSubmit={salvarCadastro}>
+                                <h2>Cadastrar cliente</h2>
+
+                                <label>
+                                    Nome
+                                    <input
+                                        value={form.nome}
+                                        onChange={(e) => alterarForm("nome", e.target.value)}
+                                        disabled={ocupado}
+                                    />
+                                </label>
+
+                                <label>
+                                    Telefone
+                                    <input
+                                        value={form.telefone}
+                                        placeholder="(88) 99999-9999"
+                                        onChange={(e) => alterarForm("telefone", formatarTelefone(e.target.value))}
+                                        disabled={ocupado}
+                                    />
+                                </label>
+
+                                <label>
+                                    Endereço
+                                    <input
+                                        value={form.rua}
+                                        onChange={(e) => alterarForm("rua", e.target.value)}
+                                        disabled={ocupado}
+                                    />
+                                </label>
+
+                                <div className="clientes-modal-linha">
+                                    <label>
+                                        Número
+                                        <input
+                                            value={form.numCasa}
+                                            onChange={(e) => alterarForm("numCasa", e.target.value)}
+                                            disabled={ocupado}
+                                        />
+                                    </label>
+
+                                    <label>
+                                        Bairro
+                                        <input
+                                            value={form.bairro}
+                                            onChange={(e) => alterarForm("bairro", e.target.value)}
+                                            disabled={ocupado}
+                                        />
+                                    </label>
+                                </div>
+
+                                <label>
+                                    CEP
+                                    <input
+                                        value={form.cep}
+                                        placeholder="00000-000"
+                                        onChange={(e) => alterarForm("cep", formatarCep(e.target.value))}
+                                        disabled={ocupado}
+                                    />
+                                </label>
+
+                                {erroModal && (
+                                    <p className="clientes-modal-erro" role="alert">{erroModal}</p>
+                                )}
+
+                                <div className="clientes-modal-acoes">
+                                    <button type="button" onClick={fecharModal} disabled={ocupado}>
+                                        Cancelar
+                                    </button>
+                                    <button type="submit" disabled={ocupado}>
+                                        {ocupado ? "Salvando..." : "Cadastrar"}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+
+                        {modal === "visualizar" && clienteAtivo && (
+                            <div>
+                                <h2>Dados do cliente</h2>
+
+                                <dl className="clientes-modal-dados">
+                                    <dt>Nome</dt>
+                                    <dd>{clienteAtivo.nome}</dd>
+
+                                    <dt>Telefone</dt>
+                                    <dd>{clienteAtivo.telefones?.join(", ") || "—"}</dd>
+
+                                    <dt>Endereço</dt>
+                                    <dd>
+                                        {clienteAtivo.rua
+                                            ? `${clienteAtivo.rua}, ${clienteAtivo.numCasa ?? "s/n"} — ${clienteAtivo.bairro ?? ""}`
+                                            : "—"}
+                                    </dd>
+
+                                    <dt>CEP</dt>
+                                    <dd>{clienteAtivo.cep || "—"}</dd>
+
+                                    <dt>Pedidos</dt>
+                                    <dd>{contagem ? contagem[clienteAtivo.id] ?? 0 : "—"}</dd>
+                                </dl>
+
+                                {erroModal && (
+                                    <p className="clientes-modal-erro" role="alert">{erroModal}</p>
+                                )}
+
+                                <div className="clientes-modal-acoes">
+                                    <button type="button" onClick={fecharModal}>Fechar</button>
+                                </div>
+                            </div>
+                        )}
+
+                        {modal === "excluir" && clienteAtivo && (
+                            <div>
+                                <h2>Excluir cliente</h2>
+
+                                <p>
+                                    Deseja excluir <strong>{clienteAtivo.nome}</strong>? Essa ação não pode ser desfeita.
+                                </p>
+
+                                {(contagem?.[clienteAtivo.id] ?? 0) > 0 && (
+                                    <p className="clientes-modal-erro" role="alert">
+                                        Este cliente tem {contagem[clienteAtivo.id]} pedido(s)
+                                        vinculado(s) e não pode ser excluído.
+                                    </p>
+                                )}
+
+                                {erroModal && (
+                                    <p className="clientes-modal-erro" role="alert">{erroModal}</p>
+                                )}
+
+                                <div className="clientes-modal-acoes">
+                                    <button type="button" onClick={fecharModal} disabled={ocupado}>
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={confirmarExclusao}
+                                        disabled={ocupado || (contagem?.[clienteAtivo.id] ?? 0) > 0}
+                                    >
+                                        {ocupado ? "Excluindo..." : "Excluir"}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
             </main>
         </div>
     );

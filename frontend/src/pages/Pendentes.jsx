@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import "../styles/Pendentes.css";
 
@@ -46,7 +45,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
     const [pedidos, setPedidos] = useState([]);
     const [pedidosAgenda, setPedidosAgenda] = useState([]);
 
-    const [dataSelecionada, setDataSelecionada] = useState(dataAtual());
+    const [dataSelecionada, setDataSelecionada] = useState("");
 
     const [carregando, setCarregando] = useState(true);
     const [carregandoAgenda, setCarregandoAgenda] = useState(true);
@@ -221,6 +220,17 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
         ? formatarDia(pedidos[0].dataPrevista)
         : "—";
 
+    // Sem data no filtro: mostra todos os pedidos pendentes (RF007).
+    const filtrandoPorData = Boolean(dataSelecionada);
+    const listaTabela = filtrandoPorData ? pedidosAgenda : pedidos;
+    const carregandoLista = filtrandoPorData ? carregandoAgenda : carregando;
+
+    const erroLista = filtrandoPorData
+        ? erroAgenda
+        : erro
+        ? `Não foi possível carregar os pedidos pendentes: ${erro}`
+        : "";
+
     // Dados do cliente selecionado.
     const cliente = detalhe
         ? clientesPorId[detalhe.idCliente]
@@ -298,30 +308,40 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                         </div>
                     </div>
 
-                    {/* SELETOR DE DATA DA AGENDA */}
-                    <div className="campo-detalhe">
+                    {/* FILTRO DE DATA DA AGENDA */}
+                    <div className="pendentes-filtro">
                         <label htmlFor="data-agenda">
                             Consultar agenda por data
                         </label>
 
-                        <input
-                            id="data-agenda"
-                            type="date"
-                            value={dataSelecionada}
-                            onChange={(e) =>
-                                setDataSelecionada(e.target.value)
-                            }
-                        />
+                        <div className="pendentes-filtro-linha">
+                            <input
+                                id="data-agenda"
+                                type="date"
+                                value={dataSelecionada}
+                                onChange={(e) =>
+                                    setDataSelecionada(e.target.value)
+                                }
+                            />
+
+                            <button
+                                type="button"
+                                className="pendentes-filtro-todos"
+                                onClick={() => setDataSelecionada("")}
+                                disabled={!filtrandoPorData}
+                            >
+                                Ver todos
+                            </button>
+                        </div>
                     </div>
 
-                    <h2>
-                        Pedidos do dia{" "}
-                        {dataSelecionada
-                            ? formatarData(dataSelecionada)
-                            : ""}
+                    <h2 className="pendentes-titulo-lista">
+                        {filtrandoPorData
+                            ? `Pedidos do dia ${formatarData(dataSelecionada)}`
+                            : "Todos os pedidos pendentes"}
                     </h2>
 
-                    {/* TABELA DA AGENDA */}
+                    {/* TABELA */}
                     <div className="tabela-pendentes">
                         <div className="tabela-pendentes-header">
                             <div>#</div>
@@ -331,31 +351,31 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                             <div>Prazo</div>
                         </div>
 
-                        {carregandoAgenda && (
+                        {carregandoLista && (
                             <p className="estado-pendentes">
-                                Carregando agenda...
+                                Carregando pedidos...
                             </p>
                         )}
 
-                        {!carregandoAgenda && erroAgenda && (
-                            <p className="estado-pendentes">
-                                {erroAgenda}
-                            </p>
+                        {!carregandoLista && erroLista && (
+                            <p className="estado-pendentes">{erroLista}</p>
                         )}
 
-                        {!carregandoAgenda &&
-                            !erroAgenda &&
-                            pedidosAgenda.length === 0 && (
+                        {!carregandoLista &&
+                            !erroLista &&
+                            listaTabela.length === 0 && (
                                 <p className="estado-pendentes">
-                                    Não há pedidos para esta data.
+                                    {filtrandoPorData
+                                        ? "Não há pedidos para esta data."
+                                        : "Não há pedidos pendentes no momento."}
                                 </p>
                             )}
 
-                        {!carregandoAgenda &&
-                            !erroAgenda &&
-                            pedidosAgenda.map((pedido) => {
+                        {!carregandoLista &&
+                            !erroLista &&
+                            listaTabela.map((pedido) => {
                                 const dataPedido =
-                                    pedido.dataPrevista ?? dataSelecionada;
+                                    pedido.dataPrevista ?? dataSelecionada ?? "";
 
                                 const dias = dataPedido
                                     ? diasAte(dataPedido)
@@ -394,7 +414,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                                         </div>
 
                                         <div>
-                                            {formatarDia(dataPedido)}
+                                            {dataPedido ? formatarDia(dataPedido) : "—"}
                                         </div>
 
                                         <div className="prazo-pedido">
@@ -416,7 +436,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                     </div>
 
                     {/* ERRO DA LISTA GERAL DE PENDENTES */}
-                    {erro && (
+                    {erro && filtrandoPorData && (
                         <p className="estado-pendentes">
                             Não foi possível carregar os pedidos pendentes: {erro}
                         </p>

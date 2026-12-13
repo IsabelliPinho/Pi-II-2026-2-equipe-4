@@ -543,3 +543,111 @@ body {
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* =========================
+   AJUSTES: RESUMO E FILTRO
+========================= */
+
+/* Resumo: texto em cima, número embaixo, os dois centralizados */
+.pendentes-esquerda .resumo-pendentes {
+    width: 345px;
+    height: auto;
+    padding: 14px 10px 16px;
+}
+
+.pendentes-esquerda .resumo-pendentes h2 {
+    margin-bottom: 12px;
+}
+
+.pendentes-esquerda .resumo-cards {
+    display: flex;
+    gap: 10px;
+}
+
+.pendentes-esquerda .resumo-card,
+.pendentes-esquerda .resumo-entrega {
+    flex: 1;
+    width: auto;
+    height: auto;
+    min-height: 60px;
+    padding: 8px 4px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    text-align: center;
+}
+
+.pendentes-esquerda .resumo-card span {
+    font-size: 11px;
+}
+
+.pendentes-esquerda .resumo-card strong {
+    font-size: 20px;
+    line-height: 1;
+}
+
+/* Filtro de data com respiro em cima e embaixo */
+.pendentes-esquerda .pendentes-filtro {
+    margin: 28px 0;
+}
+
+.pendentes-esquerda .pendentes-filtro label {
+    display: block;
+    margin-bottom: 8px;
+    color: #111111;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pendentes-esquerda .pendentes-filtro-linha {
+    display: flex;
+    gap: 10px;
+}
+
+.pendentes-esquerda .pendentes-filtro-linha input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #B89A9D;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 13px;
+}
+
+.pendentes-esquerda .pendentes-filtro-todos {
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid #5B292B;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #5B292B;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.pendentes-esquerda .pendentes-filtro-todos:hover:not(:disabled) {
+    background: #f6d9de;
+}
+
+.pendentes-esquerda .pendentes-filtro-todos:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Título da lista */
+.pendentes-esquerda .pendentes-titulo-lista {
+    margin-bottom: 14px;
+    color: #5B292B;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.pendentes-esquerda .tabela-pendentes {
+    margin-top: 0;
+}

@@ -175,3 +175,9 @@ export const verificarEntrega = (endereco) =>
 // POST /auth/logout - revoga a sessão no servidor
 export const logout = () => request("/auth/logout", { method: "POST" });
 
+// Dados completos de um cliente
+export const buscarClientePorId = (id) => request(`/clientes/${id}`);
+
+// Exclusão de cliente (falha com 409 se houver pedidos vinculados)
+export const excluirCliente = (id) =>
+    request(`/clientes/${id}`, { method: "DELETE" });

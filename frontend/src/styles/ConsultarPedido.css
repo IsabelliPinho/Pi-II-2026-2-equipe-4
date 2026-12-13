@@ -462,3 +462,148 @@ body {
         gap: 2px;
     }
 }
+
+/* ===== Tela maior (ajuste do retorno do cliente) ===== */
+.consultar-pedido-main {
+    width: min(1000px, 94%);
+    margin: 40px auto 24px;
+}
+
+.consultar-pedido-titulo h1 {
+    font-size: 26px;
+    margin-bottom: 8px;
+}
+
+.filtros-pedidos {
+    padding: 0;
+    column-gap: 24px;
+    row-gap: 14px;
+    margin-bottom: 20px;
+}
+
+.filtro-data input {
+    height: 44px;
+    padding: 0 14px;
+    font-size: 15px;
+}
+
+.filtros-rapidos {
+    margin: 0;
+    gap: 12px;
+}
+
+.filtros-rapidos button {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 14px;
+}
+
+.filtros-pedidos > button {
+    min-height: 44px;
+    font-size: 15px;
+}
+
+.resumo-pedidos {
+    gap: 16px;
+    padding: 14px;
+    margin-bottom: 16px;
+}
+
+.resumo-pedidos > div {
+    min-height: 64px;
+    padding: 12px;
+}
+
+.resumo-pedidos span {
+    font-size: 13px;
+}
+
+.resumo-pedidos strong {
+    font-size: 22px;
+}
+
+.tabela-pedidos-header,
+.pedido-linha {
+    gap: 8px;
+    padding: 12px 16px;
+}
+
+.tabela-pedidos-header {
+    min-height: 40px;
+    font-size: 13px;
+}
+
+.pedido-linha {
+    min-height: 48px;
+    font-size: 14px;
+}
+
+.acoes-pedido {
+    gap: 12px;
+}
+
+.acoes-pedido button {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+}
+
+.acoes-pedido button svg {
+    width: 20px;
+    height: 20px;
+}
+
+.paginacao-pedidos {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+.paginacao-pedidos button {
+    min-width: 32px;
+    height: 32px;
+    font-size: 14px;
+}
+
+.pedido-estado {
+    padding: 20px;
+    font-size: 15px;
+}
+
+.modal-cancelar-pedido {
+    width: min(480px, 100%);
+    padding: 32px;
+}
+
+.modal-cancelar-pedido h2 {
+    font-size: 22px;
+}
+
+.modal-cancelar-pedido p {
+    font-size: 15px;
+}
+
+.modal-acoes button {
+    padding: 12px 20px;
+    font-size: 15px;
+}
+
+/* Celular: a tabela rola de lado em vez de espremer as colunas */
+@media (max-width: 700px) {
+    .consultar-pedido-main {
+        width: 96%;
+    }
+
+    .filtros-rapidos {
+        flex-wrap: wrap;
+    }
+
+    .filtros-rapidos button {
+        font-size: 12px;
+    }
+
+    .tabela-pedidos-header,
+    .pedido-linha {
+        min-width: 640px;
+    }
+}

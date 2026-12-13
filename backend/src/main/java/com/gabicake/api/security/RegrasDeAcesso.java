@@ -24,6 +24,8 @@ public final class RegrasDeAcesso {
             // R001..R010 da matriz
             new Regra("POST", "/clientes/cadastro", TODOS),
             new Regra("GET", "/clientes/busca", TODOS),
+            new Regra("GET", "/clientes/{id}", TODOS),
+            new Regra("DELETE", "/clientes/{id}", SO_GERENTE),
             new Regra("POST", "/pedidos/cadastro", TODOS),
             new Regra("GET", "/pedidos/consulta", TODOS),
             // PATCH: funcionário pode alterar/marcar atendido; cancelar é só gerente (checado no controller)

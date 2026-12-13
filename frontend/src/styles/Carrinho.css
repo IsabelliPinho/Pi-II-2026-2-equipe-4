@@ -236,3 +236,32 @@ body {
         flex-direction: column;
     }
 }
+
+/* Remover produto individual */
+.lista-bolos > .item-carrinho {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+}
+
+.item-carrinho-nome {
+    flex: 1;
+}
+
+.item-carrinho-remover {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 50%;
+    background: #fbdada;
+    color: #A00000;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.item-carrinho-remover:hover {
+    background: #D9535B;
+    color: #ffffff;
+}

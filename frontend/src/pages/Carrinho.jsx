@@ -6,7 +6,8 @@ function Carrinho({
     adicionarProduto,
     realizarPedido,
     fecharCarrinho,
-    esvaziarCarrinho
+    esvaziarCarrinho,
+    removerProduto
 }) {
     const total = carrinho.reduce(
         (soma, produto) => soma + Number(produto.preco || 0),
@@ -38,8 +39,11 @@ function Carrinho({
                 <div className="lista-bolos">
                     {carrinho.length > 0 ? (
                         carrinho.map((produto, index) => (
-                            <div key={`${produto.idProduto}-${index}`}>
-                                <p>{produto.nome}</p>
+                            <div
+                                className="item-carrinho"
+                                key={`${produto.idProduto}-${index}`}
+                            >
+                                <p className="item-carrinho-nome">{produto.nome}</p>
                                 <p>
                                     {Number(produto.preco).toLocaleString(
                                         "pt-BR",
@@ -49,6 +53,15 @@ function Carrinho({
                                         }
                                     )}
                                 </p>
+                                <button
+                                    type="button"
+                                    className="item-carrinho-remover"
+                                    onClick={() => removerProduto?.(index)}
+                                    aria-label={`Remover ${produto.nome} do carrinho`}
+                                    title="Remover produto"
+                                >
+                                    ×
+                                </button>
                             </div>
                         ))
                     ) : (
