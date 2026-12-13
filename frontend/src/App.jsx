@@ -270,7 +270,15 @@ function App() {
                     fecharCarrinho={() => setTela("pedido")}
                     esvaziarCarrinho={() => {
                         setCarrinho([]);
-                        setTela("carrinhoVazio");
+                        setTela("carrinhoVazio"); 
+                    }}                     removerProduto={(indice) => {
+                        const novoCarrinho = carrinho.filter((_, i) => i !== indice);
+
+                        setCarrinho(novoCarrinho);
+
+                        if (novoCarrinho.length === 0) {
+                            setTela("carrinhoVazio");
+                        }
                     }}
                 />
             );
@@ -318,6 +326,7 @@ function App() {
                     abrirFinanceiro={() => setTela("financeiro")}
                     abrirClientes={() => setTela("clientes")}
                     abrirAlertas={() => setTela("alertas")}
+                    abrirDetalhe={abrirDetalhe}
                     fecharDashboard={sair}
                 />
             );

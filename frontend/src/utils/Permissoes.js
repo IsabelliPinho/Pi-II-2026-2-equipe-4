@@ -93,3 +93,7 @@ export function podeExibirBarra(perfil, tela) {
 // Só a gerente cancela pedidos (Matriz de Autorização)
 export const podeCancelarPedido = (perfil) =>
     normalizarPerfil(perfil) === "GERENTE";
+
+// Só a gerente exclui clientes
+export const podeExcluirCliente = (perfil) =>
+    normalizarPerfil(perfil) === "GERENTE";

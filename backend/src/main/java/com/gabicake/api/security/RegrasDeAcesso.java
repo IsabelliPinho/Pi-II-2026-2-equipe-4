@@ -28,7 +28,7 @@ public final class RegrasDeAcesso {
             new Regra("POST", "/clientes/cadastro", TODOS),
             new Regra("GET", "/clientes/busca", TODOS),
             new Regra("GET", "/clientes/{id}", TODOS),
-            // Excluir cliente é irreversível: fora da matriz, então fica com o gerente até a equipe decidir
+            // Excluir cliente é irreversível: fora da matriz, então fica com o gerente
             new Regra("DELETE", "/clientes/{id}", SO_GERENTE),
             new Regra("POST", "/pedidos/cadastro", TODOS),
             new Regra("GET", "/pedidos/consulta", TODOS),
