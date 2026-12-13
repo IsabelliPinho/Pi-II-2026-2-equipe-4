@@ -306,4 +306,54 @@ class PersistenciaEssencialTest {
                 ).isEmpty()
         );
     }
+
+    @Test
+    void limpezaApagaSoSessoesEncerradasHaMaisDeSeteDias() {
+        UsuarioEntity usuario = new UsuarioEntity();
+        usuario.setLogin("limpeza");
+        usuario.setNome("Limpeza");
+        usuario.setSenhaHash(
+                "$2a$10$8qCKy6OgZyFtylNBpbezyeoYlKXKfdEf3YZMQmATeeOz6x/r9c2ae"
+        );
+        usuarios.saveAndFlush(usuario);
+
+        LocalDateTime agora = LocalDateTime.now();
+        long antes = sessoes.count();
+
+        // vencida há 20 dias
+        sessoes.save(sessao(usuario, "c", agora.minusDays(20), agora.minusDays(20), null));
+        // revogada há 20 dias
+        sessoes.save(sessao(usuario, "d", agora.minusDays(20), agora.minusDays(20),
+                agora.minusDays(20).plusHours(1)));
+        // sessão de hoje, ativa
+        sessoes.save(sessao(usuario, "e", agora.minusHours(1), agora, null));
+        sessoes.flush();
+
+        assertEquals(antes + 3, sessoes.count());
+
+        int apagadas = sessoes.apagarEncerradasAntes(agora.minusDays(7));
+        em.clear();
+
+        assertEquals(2, apagadas);
+        assertEquals(antes + 1, sessoes.count());
+        assertTrue(
+                sessoes.buscarValida(
+                        "e".repeat(64), agora, agora.minusMinutes(30)
+                ).isPresent()
+        );
+    }
+
+    private SessaoEntity sessao(
+            UsuarioEntity usuario, String letra,
+            LocalDateTime criadaEm, LocalDateTime ultimoAcessoEm, LocalDateTime revogadaEm
+    ) {
+        SessaoEntity sessao = new SessaoEntity();
+        sessao.setUsuario(usuario);
+        sessao.setTokenHash(letra.repeat(64));
+        sessao.setCriadaEm(criadaEm);
+        sessao.setUltimoAcessoEm(ultimoAcessoEm);
+        sessao.setExpiraEm(criadaEm.plusHours(8));
+        sessao.setRevogadaEm(revogadaEm);
+        return sessao;
+    }
 }

@@ -1,5 +1,18 @@
 package com.gabicake.api.service;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.gabicake.api.dto.LoginRequestDTO;
 import com.gabicake.api.dto.LoginResponseDTO;
 import com.gabicake.api.dto.UsuarioCadastroRequestDTO;
@@ -9,16 +22,6 @@ import com.gabicake.api.entity.UsuarioEntity;
 import com.gabicake.api.exception.ApiException;
 import com.gabicake.api.repository.PerfilRepository;
 import com.gabicake.api.repository.UsuarioRepository;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * Criação de usuários e login, sempre com a senha protegida por hash BCrypt.
@@ -78,7 +81,7 @@ public class UsuarioService {
         String nome = exigirTexto(dto.nome(), "nome", 120);
         String login = normalizarLogin(dto.login());
         validarSenha(dto.senha());
-        String nomePerfil = exigirTexto(dto.perfil(), "perfil", 30).toUpperCase();
+        String nomePerfil = exigirTexto(dto.perfil(), "perfil", 30).toUpperCase(Locale.ROOT);
 
         PerfilEntity perfil = perfilRepository.findByNome(nomePerfil)
                 .orElseThrow(() -> ApiException.validacao("Perfil inválido: " + nomePerfil + "."));
@@ -120,7 +123,10 @@ public class UsuarioService {
             throw new SecurityException(DADOS_DE_ACESSO_INVALIDOS);
         }
 
-        Optional<UsuarioEntity> encontrado = usuarioRepository.findByLogin(dto.login().trim().toLowerCase());
+        // Lê já com trava de escrita na linha (SELECT ... FOR UPDATE): tentativas simultâneas para o
+        // mesmo login passam uma de cada vez, então o contador da RN006 não perde incrementos.
+        Optional<UsuarioEntity> encontrado =
+                usuarioRepository.buscarParaAutenticacao(dto.login().trim().toLowerCase(Locale.ROOT));
         LocalDateTime agora = LocalDateTime.now();
 
         if (encontrado.isPresent()) {
@@ -167,6 +173,11 @@ public class UsuarioService {
         }
 
         List<String> perfis = nomesDosPerfis(usuario);
+        // Usuário sem nenhum perfil não tem o que acessar; antes isso estourava em perfis.get(0) (HTTP 500).
+        if (perfis.isEmpty()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Este usuário não tem perfil de acesso. Procure a gerente.");
+        }
         String perfilPrincipal = perfis.contains("GERENTE") ? "GERENTE" : perfis.get(0);
         String token = sessaoService.criar(usuario);
 
@@ -195,7 +206,7 @@ public class UsuarioService {
     }
 
     private String normalizarLogin(String login) {
-        String normalizado = login == null ? "" : login.trim().toLowerCase();
+        String normalizado = login == null ? "" : login.trim().toLowerCase(Locale.ROOT);
         if (!LOGIN.matcher(normalizado).matches()) {
             throw ApiException.validacao(
                     "Login inválido. Use de 3 a 60 caracteres: letras, números, ponto, hífen ou sublinhado.");

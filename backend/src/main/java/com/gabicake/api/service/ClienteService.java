@@ -1,5 +1,6 @@
 package com.gabicake.api.service;
 
+import java.sql.SQLException;
 import java.util.List;
 
 import org.hibernate.JDBCException;
@@ -7,15 +8,13 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.gabicake.api.dto.ClienteBuscaResponseDTO;
 import com.gabicake.api.entity.ClienteEntity;
 import com.gabicake.api.exception.ApiException;
 import com.gabicake.api.model.Cliente;
 import com.gabicake.api.repository.ClienteRepository;
-
-import java.sql.SQLException;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ClienteService {
@@ -58,7 +57,7 @@ public class ClienteService {
             throw ApiException.validacao("O ID do cliente deve ser maior que zero.");
         }
 
-        ClienteEntity entity = repository.findById(id.intValue())
+        ClienteEntity entity = repository.findById(idDeCliente(id))
             .orElseThrow(() -> ApiException.naoEncontrado("Cliente não encontrado."));
 
         return converterParaModelo(entity);
@@ -145,7 +144,7 @@ public class ClienteService {
             throw ApiException.validacao("O ID do cliente deve ser maior que zero.");
         }
 
-        ClienteEntity entity = repository.findById(id.intValue())
+        ClienteEntity entity = repository.findById(idDeCliente(id))
             .orElseThrow(() -> ApiException.naoEncontrado("Cliente não encontrado."));
 
         try {
@@ -159,6 +158,14 @@ public class ClienteService {
             }
             throw e;
         }
+    }
+
+    // Long -> Integer sem truncar: antes, DELETE /clientes/4294967297 apagava o cliente 1.
+    private static int idDeCliente(Long id) {
+        if (id > Integer.MAX_VALUE) {
+            throw ApiException.naoEncontrado("Cliente não encontrado.");
+        }
+        return id.intValue();
     }
 
     private Cliente converterParaModelo(ClienteEntity entity) {

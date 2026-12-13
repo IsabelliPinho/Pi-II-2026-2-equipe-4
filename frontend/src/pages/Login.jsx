@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { login, recuperarSenha } from "../services/api";
+import { login } from "../services/api";
 import { salvarSessao } from "../services/auth";
 import "../styles/Login.css";
 
@@ -24,29 +24,17 @@ function Login({ entrar, aviso, irCadastro }) {
         setRecuperando(false);
     }
 
-    async function enviarRecuperacao(e) {
+    // A API ainda não tem rota de recuperação de senha (a senha é trocada pelo banco, via gerente).
+    // Antes, esta tela chamava POST /auth/recuperar-senha, que não existe: o usuário via o erro
+    // "Sessão ausente, inválida ou expirada". Agora a tela só orienta, sem prometer um e-mail.
+    function enviarRecuperacao(e) {
         e.preventDefault();
 
-        if (!usuario.trim()) {
-            setErro("Informe o usuário.");
-            return;
-        }
-
-        setCarregando(true);
         setErro("");
-
-        try {
-            await recuperarSenha(usuario.trim());
-
-            // Mesma mensagem exista ou não o usuário
-            setMensagemRecuperacao(
-                "Se o usuário existir, enviaremos as instruções para redefinir a senha."
-            );
-        } catch (err) {
-            setErro(err.message);
-        } finally {
-            setCarregando(false);
-        }
+        setMensagemRecuperacao(
+            "A recuperação automática de senha ainda não está disponível. " +
+            "Peça a uma gerente para redefinir a sua senha."
+        );
     }
 
     async function enviar(e) {
@@ -67,12 +55,11 @@ function Login({ entrar, aviso, irCadastro }) {
             entrar(sessao);
 
         } catch (err) {
-            // Não revela qual dos dois está errado
-            setErro(
-                err.status === 401
-                    ? "Usuário ou senha inválidos."
-                    : err.message
-            );
+            // A mensagem vem pronta do servidor: "Dados de acesso inválidos." não revela qual dos
+            // dois está errado, e o aviso de bloqueio (RN006) também chega com status 401.
+            // Antes todo 401 virava "Usuário ou senha inválidos.", e a pessoa bloqueada nunca
+            // sabia que precisava esperar.
+            setErro(err.message || "Usuário ou senha inválidos.");
         } finally {
             setCarregando(false);
         }
@@ -118,7 +105,7 @@ function Login({ entrar, aviso, irCadastro }) {
                         className="botao-entrar"
                         disabled={carregando}
                     >
-                        {carregando ? "ENVIANDO..." : "ENVIAR"}
+                        ENTENDI
                     </button>
 
                     <div className="links-login">

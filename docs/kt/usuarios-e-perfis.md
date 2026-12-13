@@ -35,7 +35,7 @@ Regras que o próprio banco garante:
 | `GERENTE` | Tudo: clientes, pedidos (inclusive cancelar), agenda, lembretes, verificação de entrega, financeiro e cadastro de usuários |
 | `FUNCIONARIO` | Clientes, pedidos (cadastrar, consultar e alterar), agenda, lembretes e verificação de entrega. **Não** acessa o financeiro, **não** cria usuários e **não** cancela pedidos |
 
-O cancelamento de pedido é verificado no controller, além da matriz. Rotas que não aparecem na matriz exigem apenas estar autenticado. As rotas públicas são só o login (`POST /auth/login`), o `/actuator` e o preflight de CORS.
+O cancelamento de pedido é verificado no controller, além da matriz. Rota que não aparece na matriz só o gerente acessa; a exclusão de cliente (`DELETE /clientes/{id}`) também é só do gerente. As rotas públicas são só o login (`POST /auth/login`), o `/actuator` e o preflight de CORS.
 
 ## Contas do ambiente de demonstração
 
