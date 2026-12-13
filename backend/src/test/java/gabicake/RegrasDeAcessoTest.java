@@ -84,4 +84,20 @@ class RegrasDeAcessoTest {
         assertFalse(RegrasDeAcesso.rotaPublica("GET", "/swagger-ui/../financeiro/acesso"));
         assertFalse(RegrasDeAcesso.rotaPublica("POST", "/auth/login/../logout"));
     }
+
+    @Test
+    void excluirClienteEhSoDoGerenteMasConsultarContinuaLiberado() {
+        assertEquals(SO_GERENTE, RegrasDeAcesso.perfisPermitidos("DELETE", "/clientes/5"));
+        assertEquals(SO_GERENTE, RegrasDeAcesso.perfisPermitidos("DELETE", "/clientes/5;x=1"));
+        assertEquals(SO_GERENTE, RegrasDeAcesso.perfisPermitidos("DELETE", "/clientes/%35"));
+        assertTrue(RegrasDeAcesso.perfisPermitidos("GET", "/clientes/5").contains(Perfis.FUNCIONARIO));
+        assertTrue(RegrasDeAcesso.perfisPermitidos("GET", "/clientes/busca").contains(Perfis.FUNCIONARIO));
+    }
+
+    @Test
+    void rotaForaDaMatrizNasceRestritaAoGerente() {
+        assertEquals(SO_GERENTE, RegrasDeAcesso.perfisPermitidos("GET", "/rota-nova"));
+        assertEquals(SO_GERENTE, RegrasDeAcesso.perfisPermitidos("DELETE", "/pedidos/1"));
+        assertEquals(SO_GERENTE, RegrasDeAcesso.perfisPermitidos("PUT", "/pedidos/1"));
+    }
 }

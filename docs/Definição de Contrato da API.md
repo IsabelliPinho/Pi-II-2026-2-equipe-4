@@ -27,7 +27,7 @@ O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * Valores monetários: Número decimal positivo, em reais.  
 * Nomenclatura: camelCase nos campos JSON.( as colunas do banco estão em snake_case)
 * Identificadores: Números inteiros (Long / Integer).  
-* Status de pedido permitidos: PENDENTE, ATENDIDO, CANCELADO  
+* Status de pedido permitidos: PENDENTE, CONFIRMADO, ATENDIDO, CANCELADO  
 * Formas de atendimento permitidas: ENTREGA, RETIRADA  
 
 ## **Códigos de Resposta HTTP**
@@ -189,7 +189,8 @@ O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * **Parâmetro de Rota:** id 
 * **Status HTTP de Sucesso:** 200 OK
 
-**Valores possíveis para statusPedido: PENDENTE, ATENDIDO, CANCELADO**
+**Valores possíveis para statusPedido: PENDENTE, CONFIRMADO, ATENDIDO, CANCELADO**
+**Regra: pedido CANCELADO ou ATENDIDO não muda mais de status (409). Para CONFIRMADO, o usuário logado precisa ser um gerente vinculado ao cadastro de gerentes (senão 409); o `gerente_id` do pedido é preenchido nessa hora. ATENDIDO é aceito com o `nomeGerente` do pedido.**
 **Regra só é permitido alterar Cancelado se o status atual for PENDENTE.**
 
 **Body de Entrada:**

@@ -43,7 +43,7 @@ No login (`POST /auth/login`), o backend confere a senha com BCrypt e cria uma s
 
 O `AuthInterceptor` roda antes de todo controller. Sem token válido, a resposta é **401**. Com token, mas sem permissão para a rota, é **403**.
 
-Quem pode usar cada rota está em `RegrasDeAcesso` ([código](../../backend/src/main/java/com/gabicake/api/security/RegrasDeAcesso.java) e [explicação](../autorizacao.md)). Ali cada linha liga um método e um caminho a um perfil, e a primeira que casar decide. Rota que não está na lista exige apenas estar logado. Só são públicas `POST /auth/login`, `/actuator`, `/swagger-ui`, `/v3/api-docs` e `/error`.
+Quem pode usar cada rota está em `RegrasDeAcesso` ([código](../../backend/src/main/java/com/gabicake/api/security/RegrasDeAcesso.java) e [explicação](../autorizacao.md)). Ali cada linha liga um método e um caminho a um perfil, e a primeira que casar decide. Rota que não está na lista só o gerente acessa (uma rota nova nasce restrita até entrar na lista), e o caminho é normalizado antes da comparação (`;parametros`, `%XX`, `//` e `/../`). Só são públicas `POST /auth/login`, `/actuator`, `/swagger-ui`, `/v3/api-docs` e `/error`.
 
 Uma permissão fica fora dessa lista: **cancelar pedido** é só do gerente, e a checagem está em `PedidoController.atualizar`.
 
@@ -250,4 +250,3 @@ Antes de abrir o PR, confira:
 - [ ] Há teste do caminho feliz e de cada erro
 - [ ] O `mvn test` passa
 - [ ] Contrato, README e matriz estão atualizados
-

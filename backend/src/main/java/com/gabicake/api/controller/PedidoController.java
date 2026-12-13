@@ -66,7 +66,9 @@ public class PedidoController {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Somente o gerente pode cancelar um pedido.");
         }
-        Pedido atualizado = service.atualizar(id, alteracoes);
+        // O gerente_id do pedido é preenchido a partir do gerente ligado ao usuário logado (ver PedidoService).
+        Integer gerenteId = quem instanceof UsuarioAutenticado u ? u.gerenteId() : null;
+        Pedido atualizado = service.atualizar(id, alteracoes, gerenteId);
         return new PedidoAtualizacaoResponseDTO(
                 atualizado.getId(),
                 atualizado.getStatusPedido(),

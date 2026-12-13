@@ -11,10 +11,12 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-gabicake}
       POSTGRES_USER: ${POSTGRES_USER:-gabicake}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-12345678}
+      # Sem senha padrão: se faltar no .env, o compose para e avisa (antes subia com "12345678").
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env (copie o .env.example)}
     command: ["postgres", "-c", "timezone=${APP_TZ:-America/Fortaleza}"]
     ports:
-      - "${DB_HOST_PORT:-5432}:5432"
+      # Só a própria máquina acessa o banco (DBeaver/psql). Sem o 127.0.0.1 ele ficava aberto à rede toda.
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -31,9 +33,10 @@ services:
     environment:
       TZ: ${APP_TZ:-America/Fortaleza}
       SERVER_PORT: ${BACKEND_PORT:-8080}
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      # Mesmos padrões do serviço db: antes, sem .env o banco subia e o backend tentava entrar com valores vazios.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-gabicake}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-gabicake}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env (copie o .env.example)}
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-*}
     ports:

@@ -10,7 +10,8 @@ import org.springframework.util.AntPathMatcher;
 /**
  * Matriz de Autorização (docs/Matriz de Autorização.pdf) em forma de tabela.
  * Regra de ouro: a primeira linha que casar com método + caminho decide.
- * Rota que não casa com nenhuma linha exige apenas estar autenticado.
+ * Rota que não casa com nenhuma linha é só do gerente: uma rota nova nasce restrita até a equipe
+ * decidir quem pode usá-la e adicionar a linha aqui (antes, ela nascia aberta a qualquer autenticado).
  */
 public final class RegrasDeAcesso {
 
@@ -26,6 +27,9 @@ public final class RegrasDeAcesso {
             // R001..R010 da matriz
             new Regra("POST", "/clientes/cadastro", TODOS),
             new Regra("GET", "/clientes/busca", TODOS),
+            new Regra("GET", "/clientes/{id}", TODOS),
+            // Excluir cliente é irreversível: fora da matriz, então fica com o gerente até a equipe decidir
+            new Regra("DELETE", "/clientes/{id}", SO_GERENTE),
             new Regra("POST", "/pedidos/cadastro", TODOS),
             new Regra("GET", "/pedidos/consulta", TODOS),
             // PATCH: funcionário pode alterar/marcar atendido; cancelar é só gerente (checado no controller)
@@ -45,9 +49,8 @@ public final class RegrasDeAcesso {
     }
 
     /**
-     * Perfis que podem usar a rota; rota fora da tabela = qualquer autenticado.
-     * Caminho que não dá para interpretar nunca ganha a regra "qualquer autenticado":
-     * fica restrito ao gerente.
+     * Perfis que podem usar a rota; rota fora da tabela e caminho que não dá para interpretar
+     * ficam restritos ao gerente.
      */
     public static Set<String> perfisPermitidos(String metodo, String caminho) {
         String limpo = normalizar(caminho);
@@ -59,7 +62,7 @@ public final class RegrasDeAcesso {
                 return r.perfisPermitidos();
             }
         }
-        return TODOS;
+        return SO_GERENTE;
     }
 
     public static boolean rotaPublica(String metodo, String caminho) {

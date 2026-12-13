@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,4 +29,14 @@ public interface SessaoRepository extends JpaRepository<SessaoEntity, Integer> {
     );
 
     Optional<SessaoEntity> findByTokenHash(String tokenHash);
+
+    /** Apaga sessões que já eram inúteis antes de {@code limite} (vencidas, inativas ou revogadas). */
+    @Modifying
+    @Query("""
+        delete from SessaoEntity s
+        where s.expiraEm < :limite
+           or s.ultimoAcessoEm < :limite
+           or (s.revogadaEm is not null and s.revogadaEm < :limite)
+        """)
+    int apagarEncerradasAntes(@Param("limite") LocalDateTime limite);
 }
