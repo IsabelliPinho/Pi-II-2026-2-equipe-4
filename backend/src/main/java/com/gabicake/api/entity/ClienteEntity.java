@@ -1,11 +1,18 @@
 
 package com.gabicake.api.entity;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
 @Entity
@@ -21,6 +28,12 @@ public class ClienteEntity {
 
     @Column(nullable = false, length = 20)
     private String telefone;
+
+    @ElementCollection
+    @CollectionTable(name = "cliente_telefone", joinColumns = @JoinColumn(name = "cliente_id"))
+    @OrderColumn(name = "ordem")
+    @Column(name = "telefone", nullable = false, length = 20)
+    private List<String> telefonesAdicionais = new ArrayList<>();
 
     @Column(nullable = false, length = 120)
     private String rua;
@@ -55,6 +68,19 @@ public class ClienteEntity {
 
     public void setTelefone(String telefone) {
         this.telefone = telefone;
+    }
+
+    public List<String> getTelefones() {
+        List<String> numeros = new ArrayList<>();
+        numeros.add(telefone);
+        numeros.addAll(telefonesAdicionais);
+        return List.copyOf(numeros);
+    }
+
+    public void setTelefones(List<String> numeros) {
+        telefone = numeros.getFirst();
+        telefonesAdicionais.clear();
+        telefonesAdicionais.addAll(numeros.subList(1, numeros.size()));
     }
 
     public String getRua() {

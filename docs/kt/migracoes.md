@@ -14,69 +14,67 @@ O projeto versiona o esquema em arquivos SQL numerados em `db/init/`. O Docker C
 | [06-seed-usuarios.sql](../../db/init/06-seed-usuarios.sql) | Acrescenta funcionários de teste e verifica a presença de usuário ativo por perfil. |
 | [07-requisitos-essenciais.sql](../../db/init/07-requisitos-essenciais.sql) | Ajusta pedidos e autenticação. Cria a configuração de loja e as sessões. |
 | [08-unicidade-cadastros.sql](../../db/init/08-unicidade-cadastros.sql) | Define a unicidade normalizada para clientes, gerentes e produtos. |
+| [09-backend1.sql](../../db/init/09-backend1.sql) | Adiciona telefones e personalizações, completa vínculos de gerentes e valida os status e o link financeiro. |
 
-## Escrever uma migração
+## Instalar a migração 09
 
-1. Reserve o próximo número disponível em `db/init/` e escolha um nome que identifique a mudança. Mantenha as alterações já publicadas no histórico de arquivos.
-2. Escreva a mudança em uma transação quando as instruções do PostgreSQL permitirem. Para uma nova restrição sobre dados já gravados, confira quais linhas violariam a regra. A migração 08 mostra como interromper o processo ao encontrar conflitos e informar os IDs envolvidos. [Migração 08](../../db/init/08-unicidade-cadastros.sql)
-3. Atualize o mapeamento JPA quando a mudança afetar campos usados pelo backend. Atualize também o MER, o dicionário e as verificações que cobrem a regra alterada. [Entidades JPA](../../backend/src/main/java/com/gabicake/api/entity/) · [Dicionário de dados](dicionario-de-dados.md)
-4. Registre como recuperar a base se houver falha. Se o script alterar ou remover dados, prepare uma cópia de segurança antes da aplicação. [Backup e restauração](backup-restauracao.md)
+Em um volume vazio, o Compose executa os scripts de `db/init/` em ordem. Em um banco já inicializado até a versão 08, aplique apenas o novo arquivo antes de iniciar o backend atualizado. O arquivo `db/seed/09-demonstracao-final.sql` é uma carga opcional de demonstração, independente da migração.
 
-Este exemplo adiciona uma descrição opcional a `produto`. Em uma base de teste, salve o SQL como `db/init/09-produto-descricao.sql`.
+### Base local existente
 
-```sql
-BEGIN;
+Execute na raiz do projeto em Bash. Confira o destino e mantenha uma cópia de segurança. Programe a atualização sem cadastros simultâneos.
 
-ALTER TABLE produto
-    ADD COLUMN IF NOT EXISTS descricao varchar(300);
-
-COMMIT;
+```bash
+docker compose up -d --wait db
+docker compose exec -T db sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT current_database(), version()"'
+bash scripts/backup.sh
+docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/init/09-backend1.sql
 ```
 
-## Aplicar em uma base existente
+Após o `COMMIT`, reconstrua os serviços.
 
-1. Suba o banco e confirme o destino. Os exemplos de terminal partem da raiz do projeto.
+```bash
+docker compose up -d --build backend frontend
+```
 
-   ```bash
-   docker compose up -d --wait db
-   docker compose exec -T db sh -c '
-       psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT current_database(), version();"
-   '
-   ```
+O script roda em uma transação e pode ser reaplicado. Se houver erro, a transação inteira é revertida. Mantenha a aplicação anterior até resolver a causa. Para voltar ao esquema anterior depois do commit, restaure a cópia em uma base separada e confira os dados antes de trocar de versão. [Backup e restauração](backup-restauracao.md)
 
-2. Em uma cópia de teste, execute apenas os arquivos pendentes em ordem. Para testar a nova coluna do exemplo, use o comando abaixo. O `ON_ERROR_STOP` faz o `psql` encerrar ao encontrar um erro.
+### Conferir dados antigos
 
-   ```bash
-   MIGRACAO=db/init/09-produto-descricao.sql
-   docker compose exec -T db sh -c '
-       psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -
-   ' < "$MIGRACAO"
-   ```
+* Os contatos principais ficam em `cliente.telefone`. Só números adicionais são gravados em `cliente_telefone`.
+* A migração preserva os sete estados dos pedidos e deixa as personalizações antigas vazias.
+* Se houver conflito de nome, confira a conta indicada no erro. Só associe um registro preexistente depois de comprovar a identidade e a disponibilidade do vínculo. A migração não associa homônimos automaticamente.
+* Confira se `url_planilha_financeira` contém um link HTTPS válido ou `NULL`. A migração recusa links incompatíveis sem apagar o valor atual.
+* A tabela adicional usa segurança por linha. Se a aplicação usar uma conta sem privilégios de proprietário, revise as permissões e as políticas dessa conta antes do deploy. Mantenha o acesso anônimo desabilitado.
 
-3. Confira a mudança no catálogo. No exemplo, o resultado esperado é `descricao` com tipo `character varying`, limite 300 e `is_nullable = YES`.
+```sql
+-- A primeira consulta deve retornar uma tabela. A segunda deve retornar zero linhas.
+SELECT to_regclass('public.cliente_telefone');
+SELECT u.id FROM usuario u
+JOIN usuario_perfil up ON up.usuario_id = u.id
+JOIN perfil p ON p.id = up.perfil_id
+WHERE p.nome = 'GERENTE' AND u.gerente_id IS NULL;
+```
 
-   ```bash
-   docker compose exec -T db sh -c '
-       psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -
-   ' <<'SQL'
-   SELECT column_name, data_type, character_maximum_length, is_nullable
-   FROM information_schema.columns
-   WHERE table_schema = 'public'
-     AND table_name = 'produto'
-     AND column_name = 'descricao';
-   SQL
-   ```
+## Testar em uma base isolada
 
-4. Execute os testes do banco e inicie a aplicação para conferir a validação do esquema. Use uma base local com a massa de teste padrão para a bateria de integridade.
+Execute os testes em uma base de teste com as migrações 01 a 09 e os dados de demonstração. A suíte SQL encerra as alterações de teste com `ROLLBACK`. Sequências de identidade podem avançar.
 
-   ```bash
-   docker compose exec -T db sh -c '
-       psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -
-   ' < db/testes/testes-integridade.sql
-   docker compose up -d --build backend
-   docker compose logs --tail=50 backend
-   ```
+```bash
+docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/testes/testes-backend1.sql
+cd backend
+mvn test
+```
 
-5. Teste também a instalação do conjunto de scripts em um volume vazio de um projeto Compose isolado. Confira os arquivos executados com `docker compose logs db` e a integridade após a subida. A evidência da migração 08 cobre inicialização limpa, aplicação com dados e reaplicação. [Evidência da migração 08](../evidencias/evidencia-migracao-08.txt)
+Para repetir os testes de persistência com PostgreSQL, defina `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` no ambiente de teste e ajuste o endereço do banco local. A classe usa `validate` para o banco externo. Apenas o H2 em memória usa `create-drop`.
 
-No ambiente do cliente, confirme primeiro a versão do esquema e o backup disponível. O guia de deploy registra a configuração do Supabase e a forma de acesso para a operação. [Deploy e operação](../deploy.md)
+```bash
+PG_TEST_URL=jdbc:postgresql://localhost:5432/gabicake_teste \
+PG_TEST_DRIVER=org.postgresql.Driver \
+PG_TEST_DIALECT=org.hibernate.dialect.PostgreSQLDialect \
+mvn test
+```
+
+## Próximas migrações
+
+Reserve o próximo número em `db/init/`. Preserve os scripts já publicados. Valide os dados existentes, documente a recuperação e atualize o mapeamento JPA, o [MER](mer-final.md), o [dicionário](dicionario-de-dados.md) e os testes. Verifique a aplicação em banco novo, a atualização de um banco preenchido e a reaplicação.

@@ -3,6 +3,12 @@ package gabicake;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
+import java.util.Set;
+import com.gabicake.api.model.Cliente;
+import com.gabicake.api.service.ClienteService;
+import com.gabicake.api.exception.ApiException;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -11,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import com.gabicake.api.ApiApplication;
 import com.gabicake.api.entity.ClienteEntity;
@@ -32,14 +40,62 @@ import jakarta.persistence.EntityManager;
     "spring.datasource.url=${PG_TEST_URL:jdbc:h2:mem:essenciais;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}",
     "spring.datasource.driver-class-name=${PG_TEST_DRIVER:org.h2.Driver}",
     "spring.jpa.database-platform=${PG_TEST_DIALECT:org.hibernate.dialect.H2Dialect}",
-    "spring.jpa.hibernate.ddl-auto=${PG_TEST_DDL:create-drop}",
     "spring.jpa.show-sql=false"
 })
 @Transactional
 class PersistenciaEssencialTest {
 
+    // Nunca recriar o esquema de um banco externo ao iniciar a suíte.
+    @DynamicPropertySource
+    static void esquemaDeTeste(DynamicPropertyRegistry registry) {
+        String url = System.getProperty("PG_TEST_URL", System.getenv("PG_TEST_URL"));
+        registry.add("spring.jpa.hibernate.ddl-auto",
+                () -> url == null || url.startsWith("jdbc:h2:mem:") ? "create-drop" : "validate");
+    }
+
     @Autowired
     EntityManager em;
+
+    @Autowired
+    ClienteService clientes;
+
+    @Test
+    void telefonesMantemOrdemNaBuscaPorAdicionalENoDetalhe() {
+        Cliente c = new Cliente();
+        c.setNome("Contato " + UUID.randomUUID());
+        c.setRua("Rua A");
+        c.setNumCasa("12");
+        c.setBairro("Centro");
+        c.setCep("63000-000");
+        var lista = List.of("(88) 98888-0001", "(88) 3222-1234", "(88) 97777-0002");
+        c.setTelefones(lista);
+        Long id = clientes.cadastrar(c).getId();
+        em.clear();
+        assertEquals(lista, clientes.buscarPorId(id).getTelefones());
+        em.clear();
+        var encontrados = clientes.buscar("8832221234").stream()
+                .filter(item -> id.equals(item.id())).toList();
+        assertEquals(1, encontrados.size());
+        assertEquals(lista, encontrados.getFirst().telefones());
+        clientes.deletar(id);
+        em.clear();
+        assertTrue(clientes.buscar("8832221234").stream().noneMatch(item -> id.equals(item.id())));
+    }
+
+    @Test
+    void rejeitaTelefoneRepetidoOuInvalidoMesmoForaDaPrimeiraPosicao() {
+        Cliente c = new Cliente();
+        c.setNome("Contato");
+        c.setRua("A");
+        c.setNumCasa("1");
+        c.setBairro("A");
+        c.setCep("63540-000");
+        for (String adicional : List.of("(88) 98888-0001", "invalido")) {
+            c.setTelefones(List.of("(88) 98888-0001", adicional));
+            assertEquals(400, assertThrows(ApiException.class,
+                    () -> clientes.cadastrar(c)).getStatus().value());
+        }
+    }
 
     @Autowired
     PedidoRepository pedidos;
@@ -58,7 +114,7 @@ class PersistenciaEssencialTest {
 
     private PedidoEntity pedido(LocalDateTime data, String status) {
         ClienteEntity cliente = new ClienteEntity();
-        cliente.setNome("Cliente teste");
+        cliente.setNome("Cliente teste " + UUID.randomUUID());
         cliente.setTelefone("(88) 99999-1111");
         cliente.setRua("Rua A");
         cliente.setNumCasa("10");
@@ -94,6 +150,10 @@ class PersistenciaEssencialTest {
         ItemPedidoEntity item = new ItemPedidoEntity();
         item.setProduto(produto);
         item.setQuantidade(2);
+        item.setAndar("2 andares");
+        item.setCobertura("Ganache");
+        item.setDecoracao("Flores");
+        item.setRestricoes("Sem leite");
         item.setPeso(new BigDecimal("2.125"));
 
         pedido.setItens(List.of(item));
@@ -104,6 +164,11 @@ class PersistenciaEssencialTest {
 
         PedidoEntity salvo = pedidos.findById(id).orElseThrow();
 
+        var primeiro = salvo.getItens().getFirst();
+        assertEquals("2 andares", primeiro.getAndar());
+        assertEquals("Ganache", primeiro.getCobertura());
+        assertEquals("Flores", primeiro.getDecoracao());
+        assertEquals("Sem leite", primeiro.getRestricoes());
         assertEquals(data, salvo.getDataPrevista());
         assertEquals("Gerente teste", salvo.getNomeGerente());
         assertEquals(new BigDecimal("5.50"), salvo.getDesconto());
@@ -142,34 +207,32 @@ class PersistenciaEssencialTest {
                 pedido(inicio.plusHours(8), "PENDENTE")
         );
 
-        pedidos.save(pedido(inicio.plusHours(9), "CANCELADO"));
+        PedidoEntity cancelado = pedidos.save(pedido(inicio.plusHours(9), "CANCELADO"));
 
         PedidoEntity atendido = pedidos.save(
                 pedido(inicio.plusHours(10), "ATENDIDO")
         );
 
-        pedidos.save(pedido(inicio.plusDays(1), "PENDENTE"));
+        PedidoEntity amanha = pedidos.save(pedido(inicio.plusDays(1), "PENDENTE"));
 
         pedidos.flush();
         em.clear();
 
+        // A base PostgreSQL pode conter pedidos do seed e de outros dias.
+        var ids = Set.of(antes.getId(), depois.getId(), atendido.getId(), cancelado.getId(), amanha.getId());
         assertEquals(
                 List.of(antes.getId(), depois.getId()),
                 pedidos.buscarAtivosNoPeriodo(inicio, inicio.plusDays(1))
                         .stream()
-                        .map(PedidoEntity::getId)
+                        .map(PedidoEntity::getId).filter(ids::contains)
                         .toList()
         );
 
-        assertEquals(3, pedidos.buscarPendentes().size());
-
-        assertEquals(
-                3,
-                pedidos.buscarProximosDoPrazo(
-                        inicio,
-                        inicio.plusDays(1)
-                ).size()
-        );
+        var esperados = List.of(antes.getId(), depois.getId(), amanha.getId());
+        assertEquals(esperados, pedidos.buscarPendentes().stream()
+                .map(PedidoEntity::getId).filter(ids::contains).toList());
+        assertEquals(esperados, pedidos.buscarProximosDoPrazo(inicio, inicio.plusDays(1)).stream()
+                .map(PedidoEntity::getId).filter(ids::contains).toList());
 
         assertNotNull(
                 pedidos.findById(atendido.getId())

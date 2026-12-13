@@ -67,7 +67,7 @@ public class PedidoController {
                     "Somente o gerente pode cancelar um pedido.");
         }
         // O gerente_id do pedido é preenchido a partir do gerente ligado ao usuário logado (ver PedidoService).
-        Integer gerenteId = quem instanceof UsuarioAutenticado u ? u.gerenteId() : null;
+        Integer gerenteId = quem instanceof UsuarioAutenticado u && u.ehGerente() ? u.gerenteId() : null;
         Pedido atualizado = service.atualizar(id, alteracoes, gerenteId);
         return new PedidoAtualizacaoResponseDTO(
                 atualizado.getId(),

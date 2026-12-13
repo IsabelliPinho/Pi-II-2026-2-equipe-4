@@ -156,7 +156,11 @@ function App() {
                 peso: produto.peso,
                 tipoMassa: produto.tipoMassa,
                 tipoRecheio: produto.tipoRecheio,
-                tema: produto.tema
+                tema: produto.tema,
+                andar: produto.andar,
+                cobertura: produto.cobertura,
+                decoracao: produto.decoracao,
+                restricoes: produto.restricoes
             }));
 
             const ehEntrega = entrega.formaEntrega === "ENTREGA";
@@ -175,11 +179,6 @@ function App() {
                 }),
                 itens
             };
-
-            console.log(
-                "Dados enviados para criar pedido:",
-                dadosPedido
-            );
 
             await cadastrarPedido(dadosPedido);
 
@@ -270,15 +269,7 @@ function App() {
                     fecharCarrinho={() => setTela("pedido")}
                     esvaziarCarrinho={() => {
                         setCarrinho([]);
-                        setTela("carrinhoVazio"); 
-                    }}                     removerProduto={(indice) => {
-                        const novoCarrinho = carrinho.filter((_, i) => i !== indice);
-
-                        setCarrinho(novoCarrinho);
-
-                        if (novoCarrinho.length === 0) {
-                            setTela("carrinhoVazio");
-                        }
+                        setTela("carrinhoVazio");
                     }}
                 />
             );
@@ -326,7 +317,6 @@ function App() {
                     abrirFinanceiro={() => setTela("financeiro")}
                     abrirClientes={() => setTela("clientes")}
                     abrirAlertas={() => setTela("alertas")}
-                    abrirDetalhe={abrirDetalhe}
                     fecharDashboard={sair}
                 />
             );

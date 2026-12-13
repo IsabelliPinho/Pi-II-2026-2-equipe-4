@@ -20,6 +20,10 @@ public class ItemPedido {
     private String tema;
     private BigDecimal peso;
     private String tipoRecheio;
+    private String andar;
+    private String cobertura;
+    private String decoracao;
+    private String restricoes;
 
     public Long getIdProduto() {
         return idProduto;
@@ -67,5 +71,37 @@ public class ItemPedido {
 
     public void setTipoRecheio(String tipoRecheio) {
         this.tipoRecheio = tipoRecheio;
+    }
+
+    public String getAndar() {
+        return andar;
+    }
+
+    public void setAndar(String andar) {
+        this.andar = andar;
+    }
+
+    public String getCobertura() {
+        return cobertura;
+    }
+
+    public void setCobertura(String cobertura) {
+        this.cobertura = cobertura;
+    }
+
+    public String getDecoracao() {
+        return decoracao;
+    }
+
+    public void setDecoracao(String decoracao) {
+        this.decoracao = decoracao;
+    }
+
+    public String getRestricoes() {
+        return restricoes;
+    }
+
+    public void setRestricoes(String restricoes) {
+        this.restricoes = restricoes;
     }
 }

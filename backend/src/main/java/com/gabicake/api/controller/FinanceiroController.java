@@ -1,33 +1,32 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-
 package com.gabicake.api.controller;
 
-/**
- *
- * @author Sanara Carvalho
- */
-
-import org.springframework.http.ResponseEntity;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.gabicake.api.entity.ConfiguracaoLojaEntity;
+import com.gabicake.api.exception.ApiException;
+import com.gabicake.api.repository.ConfiguracaoLojaRepository;
 
 @RestController
 @RequestMapping("/financeiro")
 public class FinanceiroController {
 
+    private final ConfiguracaoLojaRepository configuracoes;
+
+    public FinanceiroController(ConfiguracaoLojaRepository configuracoes) {
+        this.configuracoes = configuracoes;
+    }
+
     @GetMapping("/acesso")
-    public ResponseEntity<Map<String, String>> acessarPlanilha() {
-        Map<String, String> resposta = new HashMap<>();
-        
-        // exemplo próvisorio de url , logo será substituido por um exemplo real de url do google sheets
-        resposta.put("url", "https://docs.google.com/spreadsheets/d/EXEMPLO-ID/edit");
-        return ResponseEntity.ok(resposta);
+    public Map<String, String> acessarPlanilha() {
+        String url = configuracoes.buscarConfiguracao()
+                .map(ConfiguracaoLojaEntity::getUrlPlanilhaFinanceira)
+                .filter(valor -> !valor.isBlank())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PLANILHA_INDISPONIVEL",
+                        "Não foi possível acessar a planilha financeira."));
+        return Map.of("url", url);
     }
 }

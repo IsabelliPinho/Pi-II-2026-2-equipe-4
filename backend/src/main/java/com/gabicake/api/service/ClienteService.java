@@ -1,7 +1,9 @@
 package com.gabicake.api.service;
 
 import java.sql.SQLException;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.hibernate.JDBCException;
 import org.hibernate.exception.ConstraintViolationException;
@@ -19,12 +21,14 @@ import com.gabicake.api.repository.ClienteRepository;
 @Service
 public class ClienteService {
 
+    private static final Pattern TELEFONE = Pattern.compile("\\(\\d{2}\\) \\d{4,5}-\\d{4}");
     private final ClienteRepository repository;
 
     public ClienteService(ClienteRepository repository) {
         this.repository = repository;
     }
 
+    @Transactional(readOnly = true)
     public List<ClienteBuscaResponseDTO> buscar(String busca) {
         Sort ordem = Sort.by("id");
         List<ClienteEntity> clientes;
@@ -38,20 +42,22 @@ public class ClienteService {
         } else {
             String termo = busca.trim();
 
-            clientes = repository
-                .findByNomeContainingIgnoreCaseOrTelefoneContainingIgnoreCase(
-                    termo, termo, ordem
-                );
+            String nome = termo.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+            String numeros = termo.replaceAll("[() -]", "");
+            String filtro = numeros.matches("[0-9]{3,}") ? "%" + numeros + "%" : null;
+            clientes = repository.buscar("%" + nome + "%", filtro, ordem);
         }
 
         return clientes.stream()
             .map(c -> new ClienteBuscaResponseDTO(
                 c.getId().longValue(),
                 c.getNome(),
-                List.of(c.getTelefone())
+                c.getTelefones()
             ))
             .toList();
     }
+
+    @Transactional(readOnly = true)
     public Cliente buscarPorId(Long id) {
         if (id == null || id <= 0) {
             throw ApiException.validacao("O ID do cliente deve ser maior que zero.");
@@ -77,13 +83,17 @@ public class ClienteService {
             );
         }
 
-        if (clienteDto.getTelefones() == null
-                || clienteDto.getTelefones().isEmpty()
-                || clienteDto.getTelefones().get(0) == null
-                || clienteDto.getTelefones().get(0).isBlank()) {
-            throw ApiException.validacao(
-                "Informe ao menos um telefone válido."
-            );
+        if (clienteDto.getTelefones() == null || clienteDto.getTelefones().isEmpty()) {
+            throw ApiException.validacao("Informe ao menos um telefone válido.");
+        }
+        var numeros = new LinkedHashSet<String>();
+        for (String telefone : clienteDto.getTelefones()) {
+            if (telefone == null || !TELEFONE.matcher(telefone.trim()).matches()) {
+                throw ApiException.validacao("Use (XX) XXXX-XXXX ou (XX) XXXXX-XXXX em cada telefone.");
+            }
+            if (!numeros.add(telefone.trim())) {
+                throw ApiException.validacao("Informe cada telefone uma única vez.");
+            }
         }
 
         if (clienteDto.getRua() == null
@@ -102,30 +112,14 @@ public class ClienteService {
         ClienteEntity entity = new ClienteEntity();
 
         entity.setNome(clienteDto.getNome().trim());
-        entity.setTelefone(
-            clienteDto.getTelefones().get(0).trim()
-        );
+        entity.setTelefones(List.copyOf(numeros));
         entity.setRua(clienteDto.getRua().trim());
         entity.setNumCasa(clienteDto.getNumCasa().trim());
         entity.setBairro(clienteDto.getBairro().trim());
         entity.setCep(clienteDto.getCep().trim());
 
         try {
-            ClienteEntity salvo = repository.save(entity);
-
-            Cliente clienteRetorno = new Cliente();
-            clienteRetorno.setId(salvo.getId().longValue());
-            clienteRetorno.setNome(salvo.getNome());
-            clienteRetorno.setTelefones(
-                List.of(salvo.getTelefone())
-            );
-            clienteRetorno.setRua(salvo.getRua());
-            clienteRetorno.setNumCasa(salvo.getNumCasa());
-            clienteRetorno.setBairro(salvo.getBairro());
-            clienteRetorno.setCep(salvo.getCep());
-
-            return clienteRetorno;
-
+            return converterParaModelo(repository.saveAndFlush(entity));
         } catch (DataIntegrityViolationException e) {
             if (e.getCause() instanceof ConstraintViolationException violacao
                     && "uq_cliente_nome_normalizado_telefone".equals(violacao.getConstraintName())) {
@@ -172,9 +166,7 @@ public class ClienteService {
         Cliente clienteRetorno = new Cliente();
         clienteRetorno.setId(entity.getId().longValue());
         clienteRetorno.setNome(entity.getNome());
-        clienteRetorno.setTelefones(
-            entity.getTelefone() != null ? List.of(entity.getTelefone()) : List.of()
-        );
+        clienteRetorno.setTelefones(entity.getTelefones());
         clienteRetorno.setRua(entity.getRua());
         clienteRetorno.setNumCasa(entity.getNumCasa());
         clienteRetorno.setBairro(entity.getBairro());

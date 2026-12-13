@@ -146,7 +146,7 @@ class PedidoServiceTest {
         pedidoExistente(10, "PENDENTE", "RETIRADA", "G");
 
         ApiException erro = assertThrows(ApiException.class,
-                () -> service.atualizar(10L, alteracao("PRONTO"), 1));
+                () -> service.atualizar(10L, alteracao("INEXISTENTE"), 1));
 
         assertEquals(HttpStatus.BAD_REQUEST, erro.getStatus());
         assertTrue(erro.getMessage().contains("CONFIRMADO"));
@@ -339,6 +339,34 @@ class PedidoServiceTest {
         assertEquals(false, service.verificarRaioEntrega(longe).get("disponivel"));
         assertEquals(false, service.verificarRaioEntrega(new VerificacaoEntregaDTO()).get("disponivel"));
         assertEquals(false, service.verificarRaioEntrega(null).get("disponivel"));
+    }
+
+    @Test
+    void etapasDoBancoAteEntregaEEncerramento() {
+        PedidoEntity p = pedidoExistente(33, "PENDENTE", "ENTREGA", "G");
+        for (String status : List.of("CONFIRMADO", "EM_PRODUCAO", "PRONTO", "ENTREGUE")) {
+            assertEquals(status, service.atualizar(33L, alteracao(status), 1).getStatusPedido());
+        }
+        assertEquals(1, p.getGerenteId());
+        assertStatus(HttpStatus.CONFLICT, () -> service.atualizar(33L, alteracao("PRONTO"), 1));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.consultarPedidosResumidos("INEXISTENTE"));
+    }
+
+    @Test
+    void personalizacoesChegamNaRespostaSemTruncarRestricoes() {
+        Pedido pedido = pedidoNovo();
+        ItemPedido item = pedido.getItens().getFirst();
+        item.setRestricoes("Sem leite");
+        item.setAndar("2 andares");
+        item.setCobertura("Ganache");
+        item.setDecoracao("Flores");
+        ItemPedido salvo = service.registrar(pedido).getItens().getFirst();
+        assertEquals("Sem leite", salvo.getRestricoes());
+        assertEquals("2 andares", salvo.getAndar());
+        assertEquals("Ganache", salvo.getCobertura());
+        assertEquals("Flores", salvo.getDecoracao());
+        item.setRestricoes("x".repeat(1001));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.registrar(pedido));
     }
 
     // ---------- apoio ----------

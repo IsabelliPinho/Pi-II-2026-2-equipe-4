@@ -1,6 +1,6 @@
 # Dicionário de dados do Gabi Cake
 
-As 10 tabelas abaixo pertencem ao esquema `public` no PostgreSQL 16 após a migração 08. `PK` indica chave primária, `FK` indica chave estrangeira e `UK` indica unicidade. Na coluna **Padrão**, **Identidade** significa `GENERATED ALWAYS AS IDENTITY` e **—** indica ausência de valor padrão. Todos os campos `timestamp` são `timestamp without time zone`. [MER final](mer-final.md) · [Scripts de inicialização](../../db/init/)
+As 11 tabelas abaixo pertencem ao esquema `public` no PostgreSQL 16 após a [migração 09](../../db/init/09-backend1.sql). `PK` indica chave primária, `FK` indica chave estrangeira e `UK` indica unicidade. Na coluna **Padrão**, **Identidade** significa `GENERATED ALWAYS AS IDENTITY` e **—** indica ausência de valor padrão. Todos os campos `timestamp` são `timestamp without time zone`. [MER final](mer-final.md) · [Scripts de inicialização](../../db/init/)
 
 ## cliente
 
@@ -8,13 +8,23 @@ As 10 tabelas abaixo pertencem ao esquema `public` no PostgreSQL 16 após a migr
 |---|---|---|---|---|
 | `id` | `integer` | Não | Identidade | PK do cliente. |
 | `nome` | `varchar(120)` | Não | — | Nome preenchido após aparar espaços. |
-| `telefone` | `varchar(20)` | Não | — | DDD e número no formato `(88) 90000-0000` ou `(88) 3000-0000`. |
+| `telefone` | `varchar(20)` | Não | — | Telefone principal com DDD no formato `(88) 90000-0000` ou `(88) 3000-0000`. |
 | `rua` | `varchar(120)` | Não | — | Logradouro do cadastro. |
 | `num_casa` | `varchar(10)` | Não | — | Número do endereço em texto. |
 | `bairro` | `varchar(80)` | Não | — | Bairro do endereço. |
 | `cep` | `varchar(9)` | Não | — | CEP no formato `00000-000`. |
 
-`uq_cliente_nome_normalizado_telefone` garante a unicidade do par `lower(btrim(nome))` e `telefone`. Pessoas de nomes diferentes podem compartilhar telefone, e homônimos podem ter telefones diferentes. Os índices GIN `idx_cliente_nome_trgm` e `idx_cliente_telefone_trgm` dão suporte à busca por trecho. [Esquema inicial](../../db/init/01-schema.sql) · [Índices de busca](../../db/init/03-indices.sql) · [Unicidade de cadastros](../../db/init/08-unicidade-cadastros.sql)
+`uq_cliente_nome_normalizado_telefone` garante a unicidade do par `lower(btrim(nome))` e `telefone`. Pessoas de nomes diferentes podem compartilhar telefone, e homônimos podem ter telefones diferentes. A busca compara o nome sem diferenciar maiúsculas e pesquisa os dígitos de todos os telefones. Os índices GIN `idx_cliente_fone_digitos` e `idx_adicional_fone_digitos` usam a mesma expressão de normalização da consulta. [Esquema inicial](../../db/init/01-schema.sql) · [Índices de busca](../../db/init/03-indices.sql) · [Unicidade de cadastros](../../db/init/08-unicidade-cadastros.sql)
+
+## cliente_telefone
+
+| Coluna | Tipo | Nulo | Padrão | Regra e uso |
+|---|---|---|---|---|
+| `cliente_id` | `integer` | Não | — | FK para `cliente.id`. Atualização e exclusão em cascata. |
+| `ordem` | `integer` | Não | — | Posição na lista adicional, iniciando em zero. Compõe a PK com `cliente_id`. |
+| `telefone` | `varchar(20)` | Não | — | Mesmo formato do principal. UK com `cliente_id`. |
+
+A API recebe e devolve `telefones` na ordem enviada. O primeiro número fica em `cliente.telefone`. Os demais ficam nesta tabela. Dois gatilhos evitam que o número principal apareça entre os adicionais. Para inserções diretas, numere os adicionais em sequência a partir de zero. A tabela usa RLS. No ambiente de demonstração a aplicação conecta como proprietária das tabelas.
 
 ## gerente
 
@@ -72,8 +82,12 @@ Os índices `idx_pedido_cliente` e `idx_pedido_gerente` apoiam buscas pelas FKs.
 | `peso` | `numeric(6,3)` | Sim | — | Peso em kg. O banco exige valor positivo quando informado. |
 | `tipo_massa` | `varchar(60)` | Sim | — | Massa escolhida para o item. |
 | `tipo_recheio` | `varchar(60)` | Sim | — | Recheio escolhido para o item. |
+| `andar` | `varchar(40)` | Sim | — | Descrição dos andares, por exemplo `2 andares`. |
+| `cobertura` | `varchar(100)` | Sim | — | Cobertura escolhida. |
+| `decoracao` | `varchar(1000)` | Sim | — | Instruções para decoração e topo. |
+| `restricoes` | `varchar(1000)` | Sim | — | Restrições alimentares informadas para o item. |
 
-O cadastro pela API exige peso de pelo menos 2 kg quando o campo é informado. Os índices `idx_item_pedido_pedido` e `idx_item_pedido_produto` apoiam as consultas por pedido e produto. [Esquema inicial](../../db/init/01-schema.sql) · [Serviço de pedidos](../../backend/src/main/java/com/gabicake/api/service/PedidoService.java)
+O peso informado precisa ser positivo, inferior a 1.000 kg e ter até três casas decimais. A API aceita 1 kg. As quatro personalizações são opcionais e pertencem a cada item. A API recusa textos acima do limite com HTTP 400. Os índices `idx_item_pedido_pedido` e `idx_item_pedido_produto` apoiam as consultas por pedido e produto. [Esquema inicial](../../db/init/01-schema.sql) · [Serviço de pedidos](../../backend/src/main/java/com/gabicake/api/service/PedidoService.java)
 
 ## usuario
 
@@ -88,6 +102,8 @@ O cadastro pela API exige peso de pelo menos 2 kg quando o campo é informado. O
 | `criado_em` | `timestamp` | Não | `now()` | Data e hora de criação da conta. |
 | `tentativas_falhas` | `integer` | Não | `0` | Contador não negativo reservado ao controle de tentativas. |
 | `bloqueado_ate` | `timestamp` | Sim | — | Campo para o fim de um bloqueio temporário. |
+
+A migração 09 cria o vínculo ausente de quem tem perfil `GERENTE`. O gatilho `completar_gerente` atende a novas atribuições de perfil. Um nome em conflito exige revisão manual. Na criação, a coluna legada `gerente.senha` recebe uma cópia do hash BCrypt. O login sempre consulta `usuario.senha_hash`. Retirar o perfil preserva o vínculo histórico e retira a permissão.
 
 O vínculo de um usuário com seus perfis está em `usuario_perfil`. [Usuários e perfis](../../db/init/04-usuarios-perfis.sql) · [Colunas de autenticação](../../db/init/07-requisitos-essenciais.sql)
 
@@ -134,6 +150,8 @@ A aplicação cria sessões com duração total de 8 horas e verifica 30 minutos
 | `longitude` | `numeric(9,6)` | Sim | — | Entre -180 e 180 graus. |
 | `raio_entrega_km` | `numeric(8,3)` | Não | — | Raio de entrega em quilômetros, maior que zero. |
 | `antecedencia_minima_horas` | `integer` | Não | `0` | Antecedência mínima em horas, maior ou igual a zero. |
-| `url_planilha_financeira` | `varchar(2048)` | Sim | — | Endereço da planilha financeira da loja. |
+| `url_planilha_financeira` | `varchar(2048)` | Sim | — | Link HTTPS da planilha. A restrição `ck_loja_planilha` rejeita o marcador de exemplo e links sem HTTPS. |
 
 Em `ck_configuracao_coordenadas`, latitude e longitude devem ser fornecidas juntas ou ambas ficar nulas. [Configuração da loja](../../db/init/07-requisitos-essenciais.sql)
+
+A loja pode ficar sem configuração até o preenchimento de dados reais. Se faltar a linha ou a URL, `GET /financeiro/acesso` responde 404 com `PLANILHA_INDISPONIVEL` para a gerente. A rota devolve o link configurado sem consultar o provedor externo. O raio e a antecedência permanecem disponíveis para as respectivas regras de negócio.

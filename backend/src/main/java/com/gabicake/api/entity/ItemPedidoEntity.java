@@ -43,6 +43,18 @@ public class ItemPedidoEntity {
     @Column(name = "tipo_recheio", length = 60)
     private String tipoRecheio;
 
+    @Column(length = 40)
+    private String andar;
+
+    @Column(length = 100)
+    private String cobertura;
+
+    @Column(length = 1000)
+    private String decoracao;
+
+    @Column(length = 1000)
+    private String restricoes;
+
     public ItemPedidoEntity() {
     }
 
@@ -104,5 +116,37 @@ public class ItemPedidoEntity {
 
     public void setTipoRecheio(String tipoRecheio) {
         this.tipoRecheio = tipoRecheio;
+    }
+
+    public String getAndar() {
+        return andar;
+    }
+
+    public void setAndar(String andar) {
+        this.andar = andar;
+    }
+
+    public String getCobertura() {
+        return cobertura;
+    }
+
+    public void setCobertura(String cobertura) {
+        this.cobertura = cobertura;
+    }
+
+    public String getDecoracao() {
+        return decoracao;
+    }
+
+    public void setDecoracao(String decoracao) {
+        this.decoracao = decoracao;
+    }
+
+    public String getRestricoes() {
+        return restricoes;
+    }
+
+    public void setRestricoes(String restricoes) {
+        this.restricoes = restricoes;
     }
 }

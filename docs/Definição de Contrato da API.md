@@ -27,7 +27,7 @@ O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * Valores monetários: Número decimal positivo, em reais.  
 * Nomenclatura: camelCase nos campos JSON.( as colunas do banco estão em snake_case)
 * Identificadores: Números inteiros (Long / Integer).  
-* Status de pedido permitidos: PENDENTE, CONFIRMADO, ATENDIDO, CANCELADO  
+* Status de pedido permitidos: PENDENTE, CONFIRMADO, EM_PRODUCAO, PRONTO, ENTREGUE, ATENDIDO, CANCELADO  
 * Formas de atendimento permitidas: ENTREGA, RETIRADA  
 
 ## **Códigos de Resposta HTTP**
@@ -75,14 +75,14 @@ O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diret
   "cep": "60000-000"
 }
 
-**Nota: Todos os campos (nome, telefones, bairro, rua, numCasa e cep) são obrigatórios. O telefone deve seguir o formato `(XX) XXXXX-XXXX` e o CEP o formato `XXXXX-XXX`; caso contrário, a API retornará status 400 Bad Request (ou 409 Conflict caso já exista cliente cadastrado com o mesmo nome e telefone).**
+**Nota: Todos os campos (nome, telefones, bairro, rua, numCasa e cep) são obrigatórios. O primeiro telefone é o principal. A API preserva a ordem dos demais e rejeita repetições. Cada telefone deve seguir o formato `(XX) XXXX-XXXX` ou `(XX) XXXXX-XXXX` e o CEP o formato `XXXXX-XXX`; caso contrário, a API retornará status 400 Bad Request (ou 409 Conflict caso já exista cliente cadastrado com o mesmo nome e telefone).**
 
 ### **2\. Buscar Clientes**
 
 * **Requisito:** RF002  
 * **Caminho:** /clientes/busca  
 * **Método:** GET  
-* **Parâmetros de Query:** busca (opcional \- busca por nome ou telefone)  
+* **Parâmetros de Query:** busca (opcional \- busca por nome ou qualquer telefone com ou sem máscara)  
 * **Status HTTP de Sucesso:** 200 OK
 
 **Exemplo de Chamada:** /clientes/busca?busca=maria
@@ -103,6 +103,8 @@ O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * **Caminho:** /pedidos/cadastro  
 * **Método:** POST  
 * **Status HTTP de Sucesso:** 201 Created
+
+Cada item também pode receber `andar` (40 caracteres), `cobertura` (100), `decoracao` (1000) e `restricoes` (1000). Os quatro campos são textos opcionais. A resposta do cadastro e o detalhe do pedido incluem esses campos. Valores acima do limite geram HTTP 400.
 
 **Nota: Se formaEntrega for "RETIRADA", os campos entregaBairro,entregaRua e entregaNumCasa não são obrigatórios.**
 
@@ -189,9 +191,10 @@ O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diret
 * **Parâmetro de Rota:** id 
 * **Status HTTP de Sucesso:** 200 OK
 
-**Valores possíveis para statusPedido: PENDENTE, CONFIRMADO, ATENDIDO, CANCELADO**
-**Regra: pedido CANCELADO ou ATENDIDO não muda mais de status (409). Para CONFIRMADO, o usuário logado precisa ser um gerente vinculado ao cadastro de gerentes (senão 409); o `gerente_id` do pedido é preenchido nessa hora. ATENDIDO é aceito com o `nomeGerente` do pedido.**
-**Regra só é permitido alterar Cancelado se o status atual for PENDENTE.**
+**Valores possíveis para statusPedido: PENDENTE, CONFIRMADO, EM_PRODUCAO, PRONTO, ENTREGUE, ATENDIDO, CANCELADO**
+O pedido pode avançar de `PENDENTE` para `CONFIRMADO`, `EM_PRODUCAO`, `PRONTO` e `ENTREGUE`. Etapas intermediárias podem ser puladas. O estado `ATENDIDO` também encerra um pedido em aberto. A API recusa retrocessos e mudanças de estado após `ATENDIDO`, `ENTREGUE` ou `CANCELADO` com HTTP 409. Somente a gerente pode cancelar e apenas a partir de `PENDENTE`.
+
+Se o pedido ainda estiver sem responsável, a API usa o vínculo da gerente autenticada. Para `ATENDIDO`, o nome do responsável já preenchido também é suficiente. Um status desconhecido gera 400 na atualização e no filtro da consulta.
 
 **Body de Entrada:**
 
@@ -264,9 +267,9 @@ no banco — por isso esta rota só devolve o link de acesso, sem gerenciar
 lançamentos.**
 
 **Resposta:**
-{"url":"https://docs.google.com/spreadsheets/d/EXEMPLO-ID/edit"}
+{"url":"https://docs.google.com/spreadsheets/d/ID_DA_PLANILHA/edit"}
 
-possível erro : planilha indisponível :
+A URL acima é ilustrativa. A rota lê o campo `url_planilha_financeira` da configuração 1. A ausência da configuração ou do link produz o erro abaixo.
 Status HTTP: 404   Not Found
 {
 "error":"PLANILHA_INDISPONIVEL",

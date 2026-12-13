@@ -34,8 +34,8 @@ import com.gabicake.api.repository.ProdutoRepository;
 @Transactional(readOnly = true)
 public class PedidoService {
 
-    private static final Set<String> STATUS_VALIDOS =
-            Set.of("PENDENTE", "CONFIRMADO", "ATENDIDO", "CANCELADO");
+    private static final List<String> STATUS_VALIDOS =
+            List.of("PENDENTE", "CONFIRMADO", "EM_PRODUCAO", "PRONTO", "ENTREGUE", "ATENDIDO", "CANCELADO");
 
     // Pedido encerrado não volta atrás (ex.: um CANCELADO não pode ser "ressuscitado")
     private static final Set<String> STATUS_FINAIS = Set.of("CANCELADO", "ATENDIDO", "ENTREGUE");
@@ -63,11 +63,19 @@ public class PedidoService {
         this.produtoRepository = produtoRepository;
     }
 
+    private static String validarFiltro(String status) {
+        String valor = status.trim().toUpperCase(Locale.ROOT);
+        if (!STATUS_VALIDOS.contains(valor)) {
+            throw ApiException.validacao("Status inválido. Use " + String.join(", ", STATUS_VALIDOS) + ".");
+        }
+        return valor;
+    }
+
     public List<PedidoConsultaResponseDTO> consultarPedidosResumidos(String status) {
         List<PedidoEntity> pedidos = (status == null || status.isBlank())
                 ? pedidoRepository.findAll(Sort.by("id"))
                 : pedidoRepository.findByStatusPedido(
-                        status.trim().toUpperCase(Locale.ROOT),
+                        validarFiltro(status),
                         Sort.by("id")
                 );
 
@@ -103,7 +111,7 @@ public class PedidoService {
         List<PedidoEntity> pedidos = (status == null || status.isBlank())
                 ? pedidoRepository.findAll(Sort.by("id"))
                 : pedidoRepository.findByStatusPedido(
-                        status.trim().toUpperCase(Locale.ROOT),
+                        validarFiltro(status),
                         Sort.by("id")
                 );
 
@@ -214,6 +222,10 @@ public class PedidoService {
                     itemEntity.setPeso(dtoItem.getPeso());
                     itemEntity.setTipoRecheio(dtoItem.getTipoRecheio());
 
+                    itemEntity.setAndar(textoOpcional(dtoItem.getAndar(), "andar", 40));
+                    itemEntity.setCobertura(textoOpcional(dtoItem.getCobertura(), "cobertura", 100));
+                    itemEntity.setDecoracao(textoOpcional(dtoItem.getDecoracao(), "decoracao", 1000));
+                    itemEntity.setRestricoes(textoOpcional(dtoItem.getRestricoes(), "restricoes", 1000));
                     return itemEntity;
                 })
                 .toList();
@@ -255,7 +267,7 @@ public class PedidoService {
 
             if (!STATUS_VALIDOS.contains(novoStatus)) {
                 throw ApiException.validacao(
-                        "statusPedido deve ser um de: PENDENTE, CONFIRMADO, ATENDIDO, CANCELADO."
+                        "Status inválido. Use " + String.join(", ", STATUS_VALIDOS) + "."
                 );
             }
 
@@ -331,6 +343,9 @@ public class PedidoService {
 
     private void validarItens(List<ItemPedido> itens) {
         for (ItemPedido item : itens) {
+            if (item == null) {
+                throw ApiException.validacao("O item do pedido não pode ser nulo.");
+            }
             if (item.getIdProduto() == null) {
                 throw ApiException.validacao(
                         "idProduto é obrigatório em cada item."
@@ -373,6 +388,11 @@ public class PedidoService {
             throw ApiException.conflito(
                     "Só é possível cancelar um pedido que ainda esteja PENDENTE."
             );
+        }
+
+        if (statusAtual != null && STATUS_VALIDOS.contains(statusAtual) && !STATUS_FINAIS.contains(statusAtual)
+                && STATUS_VALIDOS.indexOf(novoStatus) < STATUS_VALIDOS.indexOf(statusAtual)) {
+            throw ApiException.conflito("O pedido não pode voltar a uma etapa anterior.");
         }
 
         if (statusAtual != null
@@ -508,6 +528,10 @@ public class PedidoService {
                         item.setPeso(ie.getPeso());
                         item.setTipoRecheio(ie.getTipoRecheio());
 
+                        item.setAndar(ie.getAndar());
+                        item.setCobertura(ie.getCobertura());
+                        item.setDecoracao(ie.getDecoracao());
+                        item.setRestricoes(ie.getRestricoes());
                         return item;
                     })
                     .toList();
