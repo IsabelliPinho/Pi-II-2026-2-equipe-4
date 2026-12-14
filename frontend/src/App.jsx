@@ -313,6 +313,7 @@ function App() {
         if (telaAtual === "dashboard") {
             return (
                 <Dashboard
+                    abrirDetalhe={abrirDetalhe}
                     abrirDashboard={() => setTela("dashboard")}
                     abrirNovoPedido={() => setTela("pedido")}
                     abrirConsultarPedido={() =>
