@@ -10,18 +10,51 @@ Sistema publicado para o cliente: https://gabicake-mu.vercel.app (detalhes em [d
 
 ## Como abrir o sistema na sua máquina
 
-Pré-requisitos: [Git](https://git-scm.com/) e [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado e **aberto**. Não é preciso instalar Java, Node nem PostgreSQL: tudo roda dentro dos containers.
+Use o Docker Desktop aberto e execute os comandos na pasta do `docker-compose.yml`. Se já tem o projeto, preserve o `.env` e siga [Banco existente](#banco-existente). Para baixar uma cópia nova, use Git ou extraia o ZIP.
 
 ```bash
 git clone https://github.com/IsabelliPinho/Pi-II-2026-2-equipe-4.git
 cd Pi-II-2026-2-equipe-4
-cp .env.example .env
-docker compose up --build -d
 ```
 
-No PowerShell, troque o terceiro comando por `Copy-Item .env.example .env`.
+### Primeiro uso
 
-Espere de 1 a 2 minutos (o primeiro build leva alguns minutos, porque baixa as dependências) e abra **http://localhost:3000**.
+Crie o arquivo local apenas se faltar. No PowerShell, use
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+No Bash, use `test -f .env || cp .env.example .env` e abra o arquivo no editor. Defina `POSTGRES_PASSWORD` com uma senha própria antes da primeira inicialização. Se a porta 5432 estiver ocupada no computador, use `DB_HOST_PORT=5433`. Mantenha o `.env` privado.
+
+```sh
+docker compose config --quiet
+docker compose up -d --build
+```
+
+Aguarde o [estado da API pelo frontend](http://localhost:3000/api/actuator/health) indicar `UP` e abra **http://localhost:3000**.
+
+### Banco existente
+
+Use o nome exato da base que contém seus dados, inclusive maiúsculas, e a senha que o PostgreSQL aceita. Atualizar o código mantém o volume e pode deixar migrações pendentes.
+
+```sh
+docker compose up -d --wait db
+docker compose run --rm atualizar-banco --verificar
+```
+
+Se a rotina indicar pendências, confira o destino, feche os clientes SQL e execute um comando por vez. Interrompa a sequência em caso de erro.
+
+```sh
+docker compose stop backend
+docker compose run --rm atualizar-banco --aplicar
+docker compose up -d --build
+```
+
+A rotina verifica as migrações 08 e 09 em bases locais com a versão 07 ou posterior. Antes de alterar o banco, salva uma cópia em `backups/migracoes/` por padrão. Se o projeto estiver no OneDrive, configure uma pasta privada fora da sincronização. Se já estiver atualizado, basta `docker compose up -d --build` para subir a aplicação. [Backup, limites e recuperação](docs/kt/migracoes.md)
+
+### Acesso local
 
 | Conta de demonstração | Perfil | Login | Senha |
 |---|---|---|---|
@@ -30,13 +63,7 @@ Espere de 1 a 2 minutos (o primeiro build leva alguns minutos, porque baixa as d
 
 Essas contas e a senha existem só no ambiente local (dados sintéticos do seed). No ambiente do cliente as senhas são outras.
 
-Atenção a três erros comuns:
-
-- Rode os comandos na **raiz** do repositório, onde está o `docker-compose.yml`. O sistema precisa dos três containers juntos (banco, backend e front); subir só a pasta `frontend` não funciona.
-- Use a branch `main` atualizada (`git checkout main && git pull`). Branches antigas têm outro `.env.example` e outro banco.
-- A porta do front é a **3000**. A porta 6080 era de uma versão antiga do projeto.
-
-O passo a passo completo, com solução de problemas, está em [docs/kt/subir-do-zero.md](docs/kt/subir-do-zero.md).
+Para resolver falhas de conexão, login ou porta ocupada, consulte [Instalação e diagnóstico](docs/kt/subir-do-zero.md).
 
 ## Tecnologias e versões
 
@@ -76,7 +103,7 @@ O passo a passo completo, com solução de problemas, está em [docs/kt/subir-do
 │   ├── Dockerfile
 │   └── nginx.conf                # serve o front e encaminha /api para o backend
 ├── db/
-│   ├── init/                     # scripts 01 a 08, executados em ordem na 1ª criação do banco
+│   ├── init/                     # scripts 01 a 09, executados em ordem na 1ª criação do banco
 │   ├── seed/                     # seed de demonstração final (09)
 │   ├── rollback/                 # desfazem as migrações
 │   ├── perf/                     # material de desempenho e índices
@@ -84,7 +111,7 @@ O passo a passo completo, com solução de problemas, está em [docs/kt/subir-do
 │   └── verificar.sql             # consultas de conferência
 ├── docs/                         # requisitos, contrato da API, deploy, evidências e o KT
 │   └── kt/                       # documentos de transferência de conhecimento
-├── scripts/                      # backup.sh, restore.sh, testar-autorizacao.sh
+├── scripts/                      # atualizar-banco.sh, backup.sh, restore.sh e testes
 ├── .github/workflows/            # CI (testes e subida do zero)
 ├── docker-compose.yml            # sobe banco, backend e frontend
 ├── .env.example                  # modelo das variáveis de ambiente
@@ -99,7 +126,7 @@ O passo a passo completo, com solução de problemas, está em [docs/kt/subir-do
 | FUNCIONARIO | Clientes, produtos, pedidos (criar e alterar), agenda e lembretes. Não acessa o financeiro e não cancela pedidos |
 | GERENTE | Tudo do funcionário, mais o controle financeiro e o cancelamento de pedidos |
 
-Rotas sem token respondem 401; rotas sem permissão para o perfil respondem 403. Detalhes em [docs/autorizacao.md](docs/autorizacao.md) e no [Documento de RNs e Perfis de Acesso](docs/Documento%20de%20RNs%20e%20Perfis%20de%20Acesso.pdf).
+Rotas protegidas retornam 401 sem token e 403 quando o perfil não tem permissão. Detalhes em [docs/autorizacao.md](docs/autorizacao.md) e no [Documento de RNs e Perfis de Acesso](docs/Documento%20de%20RNs%20e%20Perfis%20de%20Acesso%20%28KT%29.pdf).
 
 ## Escopo entregue
 

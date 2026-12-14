@@ -16,30 +16,90 @@ O projeto versiona o esquema em arquivos SQL numerados em `db/init/`. O Docker C
 | [08-unicidade-cadastros.sql](../../db/init/08-unicidade-cadastros.sql) | Define a unicidade normalizada para clientes, gerentes e produtos. |
 | [09-backend1.sql](../../db/init/09-backend1.sql) | Adiciona telefones e personalizações, completa vínculos de gerentes e valida os status e o link financeiro. |
 
-## Instalar a migração 09
+## Atualizar uma base local
 
-Em um volume vazio, o Compose executa os scripts de `db/init/` em ordem. Em um banco já inicializado até a versão 08, aplique apenas o novo arquivo antes de iniciar o backend atualizado. O arquivo `db/seed/09-demonstracao-final.sql` é uma carga opcional de demonstração, independente da migração.
+A rotina [atualizar-banco.sh](../../scripts/atualizar-banco.sh) roda dentro do Docker, pelo perfil `manutencao`. Use Docker Compose v2 na raiz do projeto. O ambiente hospedado tem [procedimentos próprios](../deploy.md).
 
-### Base local existente
+### 1. Conferir o destino
 
-Execute na raiz do projeto em Bash. Confira o destino e mantenha uma cópia de segurança. Programe a atualização sem cadastros simultâneos.
+O [guia de instalação](subir-do-zero.md) explica como conferir o volume, o nome e o usuário. Um volume vazio recebe os scripts 01 a 09 na primeira inicialização do serviço `db`. Em volume existente, o PostgreSQL mantém os dados e não reaplica os arquivos de `db/init`.
 
-```bash
+```sh
 docker compose up -d --wait db
-docker compose exec -T db sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT current_database(), version()"'
-bash scripts/backup.sh
-docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/init/09-backend1.sql
+docker compose run --rm atualizar-banco --verificar
 ```
 
-Após o `COMMIT`, reconstrua os serviços.
+Esse modo consulta os catálogos sem executar migrações. O comando sem argumento faz a mesma verificação. Leia o nome do banco exibido antes de prosseguir. O Compose pode iniciar o serviço `db` se estiver parado.
 
-```bash
-docker compose up -d --build backend frontend
+| Situação | Resultado esperado |
+|---|---|
+| Banco anterior à 07 ou sem os objetos básicos | A rotina para. Confirme o destino e planeje a recuperação da base antes de tentar novamente. |
+| Versão 07 | Pendentes 08 e 09 |
+| Versão 08 | Pendente 09 |
+| Versão 09 completa | Nenhuma migração nem novo backup |
+| Falha de autenticação ou nome incorreto | A conexão TCP falha. Confira o `.env` e os nomes disponíveis. |
+
+A rotina verifica tabelas e colunas da 07, os três índices únicos da 08 e os principais objetos da 09, incluindo os gatilhos e a tabela `cliente_telefone`. A verificação não substitui uma auditoria de tipos, dados e restrições. Use-a apenas nas bases locais deste projeto.
+
+### 2. Proteger os dados e aplicar
+
+O destino padrão é `backups/migracoes/`, já ignorado pelo Git. Se o repositório estiver no OneDrive, use uma pasta privada fora da sincronização. No PowerShell, antes da atualização, rode
+
+```powershell
+$env:GABICAKE_BACKUP_DIR = Join-Path $env:LOCALAPPDATA 'GabiCake\backups'
+New-Item -ItemType Directory -Force -Path $env:GABICAKE_BACKUP_DIR | Out-Null
 ```
 
-O script roda em uma transação e pode ser reaplicado. Se houver erro, a transação inteira é revertida. Mantenha a aplicação anterior até resolver a causa. Para voltar ao esquema anterior depois do commit, restaure a cópia em uma base separada e confira os dados antes de trocar de versão. [Backup e restauração](backup-restauracao.md)
+Essa escolha vale para o terminal atual. Para persistir a pasta, defina `GABICAKE_BACKUP_DIR` no `.env` com caminho absoluto e barras normais. Consulte [variáveis](variaveis-de-ambiente.md).
 
-### Conferir dados antigos
+Se houver pendências, combine uma janela sem acessos. Feche as conexões do DBeaver, pgAdmin e demais clientes. Execute uma linha por vez e pare ao primeiro erro.
+
+```sh
+docker compose stop backend
+docker compose run --rm atualizar-banco --aplicar
+```
+
+No Linux, para gerar cópias com o proprietário do usuário local, crie a pasta de destino com seu usuário antes da primeira verificação. Ao aplicar, use `docker compose run --rm --user "$(id -u):$(id -g)" atualizar-banco --aplicar`.
+
+A rotina recusa outras conexões de clientes à base. Antes de alterar o esquema, cria um arquivo `.dump` com `pg_dump`, lê o arquivo por inteiro com `pg_restore` e registra um SHA-256. Se a cópia falhar, nenhuma migração começa. Guarde o backup e seu `.sha256` em local privado. Eles não entram na rotação dos backups SQL.
+
+Após **Banco atualizado até a migração 09**, execute
+
+```sh
+docker compose up -d --build
+docker compose run --rm atualizar-banco --verificar
+docker compose ps -a
+```
+
+Confira [a API pelo frontend](http://localhost:3000/api/actuator/health), faça login e abra um pedido existente. O esperado é encontrar 11 tabelas do projeto, incluindo `cliente_telefone`. O script opcional `db/seed/09-demonstracao-final.sql` fica fora da rotina.
+
+### 3. Em caso de falha
+
+- A rotina interrompe a execução no primeiro erro. Cada script tem sua própria transação. Se a 08 terminou e a 09 falhou, a 08 continua aplicada. Guarde o primeiro backup. Corrija a causa, execute `--verificar` e repita `--aplicar`.
+- Se houver cadastros conflitantes, confira os IDs antes de qualquer correção. Os scripts preservam os registros conflitantes para revisão.
+- Se aparecer erro ao criar `.atualizacao-em-curso`, confira a permissão da pasta e se alguém está atualizando. Após uma interrupção, confirme que nenhum processo usa a pasta antes de remover apenas esse diretório vazio.
+- Se a validação final falhar, mantenha a API parada e confira os objetos e os logs. Evite reaplicar os scripts de carga ou apagar o volume.
+
+### Testar a restauração em outra base
+
+O `.dump` de migração usa `pg_restore`. O procedimento [com arquivos SQL](backup-restauracao.md) usa outro formato. Para testar um arquivo de migração no PowerShell, ajuste o caminho e o usuário e escolha um nome de banco de teste ainda inexistente. Pare se algum comando falhar.
+
+```powershell
+$arquivo = 'C:/caminho/para/arquivo.dump'
+$esperado = ((Get-Content -LiteralPath "$arquivo.sha256" -Raw) -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $arquivo -Algorithm SHA256).Hash -ne $esperado) { throw 'Checksum divergente' }
+docker compose cp "$arquivo" db:/tmp/conferencia.dump
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao copiar o backup' }
+docker compose exec -T db createdb -U gabicake -T template0 gabicake_conferencia
+if ($LASTEXITCODE -ne 0) { throw 'Escolha uma base nova e vazia' }
+docker compose exec -T db pg_restore -U gabicake -d gabicake_conferencia -1 --exit-on-error /tmp/conferencia.dump
+if ($LASTEXITCODE -ne 0) { throw 'Falha na restauração' }
+docker compose exec -T db psql -U gabicake -d gabicake_conferencia -c "SELECT (SELECT count(*) FROM cliente) AS clientes, (SELECT count(*) FROM pedido) AS pedidos"
+```
+
+Compare com as contagens anteriores à migração. O backup representa o esquema da época da cópia. Planeje com a equipe qualquer troca da base em uso. A conferência acima mantém a base original intacta.
+
+## Conferir dados antigos
 
 * Os contatos principais ficam em `cliente.telefone`. Só números adicionais são gravados em `cliente_telefone`.
 * A migração preserva os sete estados dos pedidos e deixa as personalizações antigas vazias.
@@ -77,4 +137,4 @@ mvn test
 
 ## Próximas migrações
 
-Reserve o próximo número em `db/init/`. Preserve os scripts já publicados. Valide os dados existentes, documente a recuperação e atualize o mapeamento JPA, o [MER](mer-final.md), o [dicionário](dicionario-de-dados.md) e os testes. Verifique a aplicação em banco novo, a atualização de um banco preenchido e a reaplicação.
+Reserve o próximo número em `db/init/` e inclua na rotina a detecção, a aplicação e o teste da nova versão. Preserve os scripts já publicados. Valide os dados existentes, documente a recuperação e atualize o mapeamento JPA, o [MER](mer-final.md), o [dicionário](dicionario-de-dados.md) e os testes. Verifique a aplicação em banco novo, a atualização de um banco preenchido e a reaplicação.

@@ -1,5 +1,5 @@
-# Gabi Cake - esqueleto em containers
-# Uso: docker compose up --build
+# Gabi Cake | docker compose up --build -d
+# Banco local | docker compose run --rm atualizar-banco --verificar
 
 name: gabicake
 
@@ -56,6 +56,24 @@ services:
       - "${FRONTEND_PORT:-3000}:80"
     depends_on:
       - backend
+
+  # Manutenção sob demanda. O perfil mantém o serviço fora da inicialização normal.
+  atualizar-banco:
+    image: postgres:16-alpine
+    profiles: ["manutencao"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGDATABASE: ${POSTGRES_DB:-gabicake}
+      PGUSER: ${POSTGRES_USER:-gabicake}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env (copie o .env.example)}
+    volumes:
+      - ./scripts/atualizar-banco.sh:/opt/atualizar-banco.sh:ro
+      - ./db/init:/migracoes:ro
+      - ${GABICAKE_BACKUP_DIR:-./backups/migracoes}:/copias
+    entrypoint: ["/bin/sh", "/opt/atualizar-banco.sh"]
+    command: ["--verificar"]
 
 volumes:
   db_data:

@@ -1,125 +1,80 @@
-# Subir o sistema do zero
+# Instalar e atualizar o Gabi Cake localmente
 
-Este guia leva uma pessoa que nunca viu o projeto do clone do repositório até o login no sistema, usando apenas Git e Docker. Todos os comandos partem da **raiz do repositório** (a pasta que contém o `docker-compose.yml`).
+Abra o Docker Desktop e use a pasta do `docker-compose.yml`. A imagem do PostgreSQL fornece as ferramentas de banco. Os comandos `docker compose` abaixo funcionam no PowerShell e no Bash. Pare ao primeiro erro.
 
-## Pré-requisitos
+## Primeira instalação
 
-| Item | Como conferir |
-|---|---|
-| Git instalado | `git --version` |
-| Docker Desktop instalado e **aberto** (inclui o Docker Compose v2) | `docker compose version` |
-| Portas livres no computador: 3000 (front), 8080 (API) e 5432 (banco) | nenhum outro programa usando essas portas |
-| Internet no primeiro build | as imagens e dependências são baixadas |
+1. Extraia o ZIP ou [clone o repositório](../../README.md). Se já usou esta aplicação no computador, confira [Atualizar uma cópia antiga](#atualizar-uma-cópia-antiga) antes de iniciar.
+2. Crie o `.env` somente se faltar. No PowerShell, execute
 
-Não é preciso instalar Java, Maven, Node nem PostgreSQL.
+   ```powershell
+   if (!(Test-Path .env)) { Copy-Item .env.example .env }
+   notepad .env
+   ```
 
-## Passo a passo
+   No Bash, use `test -f .env || cp .env.example .env` e edite o arquivo. O Git ignora o `.env`. Confira se o Windows salvou o nome correto, sem `.txt` no final.
 
-**1. Clonar o repositório e entrar na pasta**
+3. Escolha uma senha local para `POSTGRES_PASSWORD`. Na primeira instalação o banco padrão é `gabicake`. Se a porta 5432 estiver ocupada, altere só `DB_HOST_PORT` para `5433`. [Todas as variáveis](variaveis-de-ambiente.md)
+4. Confira a configuração e suba o projeto.
 
-```bash
-git clone https://github.com/IsabelliPinho/Pi-II-2026-2-equipe-4.git
-cd Pi-II-2026-2-equipe-4
-```
+   ```sh
+   docker compose config --quiet
+   docker compose up -d --build
+   docker compose ps -a
+   ```
 
-Já tem o repositório? Veja a seção "Atualizar uma cópia antiga" mais abaixo.
+A primeira inicialização com volume vazio executa os scripts 01 a 09 de `db/init/` em ordem e inclui os dados de teste. A carga opcional em `db/seed/` segue [outro procedimento](seed.md).
 
-**2. Criar o arquivo `.env`**
+## Conferir o acesso
 
-```bash
-cp .env.example .env
-```
+Espere a API responder com `"status":"UP"`. Confira primeiro [a API direta](http://localhost:8080/actuator/health) e depois [a mesma rota pelo frontend](http://localhost:3000/api/actuator/health). Se apenas a primeira funcionar, confira o nginx, a porta 8080 e os logs do frontend.
 
-No PowerShell: `Copy-Item .env.example .env`.
+Abra [o sistema](http://localhost:3000) e teste uma conta de demonstração da instalação local. As contas podem ser diferentes em bases já utilizadas.
 
-Pode deixar os valores como estão para uso local. Para trocar a senha do banco, veja [variaveis-de-ambiente.md](variaveis-de-ambiente.md). O `.env` nunca vai para o Git.
-
-**3. Subir os três serviços**
-
-```bash
-docker compose up --build -d
-```
-
-O primeiro build leva alguns minutos (de 3 a 6 em uma máquina sem cache). Os seguintes levam menos de 1 minuto.
-
-**4. Conferir se subiu**
-
-```bash
-docker compose ps
-```
-
-Devem aparecer três serviços: `db` (status `healthy`), `backend` e `frontend`, todos `Up`.
-
-**5. Conferir a API**
-
-Espere cerca de 1 minuto depois do `up` e abra http://localhost:8080/actuator/health. A resposta esperada contém `"status":"UP"`.
-
-**6. Abrir o sistema e entrar**
-
-Abra **http://localhost:3000** e entre com uma conta de demonstração:
-
-| Perfil | Login | Senha |
+| Perfil | Login | Senha de demonstração |
 |---|---|---|
-| GERENTE | `gabriela.almeida` | `Senha@123` |
-| FUNCIONARIO | `marina.costa` | `Senha@123` |
+| Gerente | `gabriela.almeida` | `Senha@123` |
+| Funcionária | `marina.costa` | `Senha@123` |
 
-A gerente vê o menu completo (inclusive Controle Financeiro). A funcionária não vê o Controle Financeiro.
-
-A documentação interativa da API fica em http://localhost:8080/swagger-ui/index.html.
-
-## Como o banco é criado
-
-Na primeira vez que o container do banco sobe com o volume vazio, o PostgreSQL executa em ordem os scripts de `db/init/` (`01` a `08`), que criam as tabelas, os índices, os perfis e os usuários de demonstração. Isso acontece **só quando o volume está vazio**. Os dados ficam no volume `db_data` e continuam existindo entre `docker compose down` e `up`.
-
-O seed de demonstração final (`db/seed/09-demonstracao-final.sql`) não roda sozinho. Para carregá-lo, veja [seed.md](seed.md).
-
-## Parar, reiniciar e apagar tudo
-
-| O que fazer | Comando |
-|---|---|
-| Ver o que está rodando | `docker compose ps` |
-| Parar mantendo os dados | `docker compose down` |
-| Subir de novo | `docker compose up -d` |
-| Parar e **apagar o banco** (volta ao estado inicial) | `docker compose down -v` |
-| Recompilar depois de mudar o código | `docker compose up --build -d` |
+Apenas a gerente vê o controle financeiro. Confira as rotas em [Swagger](http://localhost:8080/swagger-ui/index.html). Para encerrar a aplicação mantendo os dados, use `docker compose down`.
 
 ## Atualizar uma cópia antiga
 
-Quem já tinha o projeto de sprints anteriores deve atualizar tudo, porque o banco e o `.env` antigos não servem para a versão atual:
+Um novo ZIP ou clone pode usar o mesmo volume Docker do projeto anterior. Recupere o `.env` da cópia que funcionava ou crie um a partir do modelo com a senha já gravada no banco. O Compose usa o projeto `gabicake` por padrão. Se trocou de máquina, contexto Docker ou nome de projeto, confirme o volume em `docker volume ls` antes de iniciar. Um volume vazio será inicializado automaticamente.
 
-```bash
-git checkout main
-git pull
-docker compose down -v
-cp .env.example .env
-docker compose up --build -d
+```sh
+docker compose config --quiet
+docker compose up -d --wait db
+docker compose exec -T db psql -X -U gabicake -d postgres -P pager=off -c "SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY datname"
 ```
 
-No PowerShell, troque a quarta linha por `Copy-Item .env.example .env -Force`. O `down -v` apaga o banco antigo, e o `.env` precisa ser refeito porque o modelo mudou.
+Se o usuário local for diferente, troque `-U gabicake` pelo proprietário correto. Use o nome exato do banco de trabalho. Por exemplo, se a lista mostra `gabicakeDB`, grave `POSTGRES_DB=gabicakeDB` no `.env` e repita `docker compose up -d --wait db`. Se o banco esperado não aparecer, confira o volume e as cópias de segurança antes de prosseguir.
 
-Para conferir que a cópia está atualizada, `git log --oneline -3` deve mostrar os commits mais recentes da `main`, e a pasta `db/` deve existir na raiz.
+```sh
+docker compose run --rm atualizar-banco --verificar
+```
+
+- **Banco atualizado** — use `docker compose up -d --build` e confira o acesso.
+- **Pendente** — siga [a rotina de migração](migracoes.md#atualizar-uma-base-local). Se o projeto estiver no OneDrive, escolha primeiro uma pasta privada de backup.
+- **Erro** — preserve o volume e confira a tabela abaixo.
 
 ## Problemas comuns
 
-| O que acontece | Causa provável | O que fazer |
-|---|---|---|
-| A página não abre | Endereço ou porta errados | Use http://localhost:3000. A porta 6080 era de uma versão antiga |
-| A tela abre, mas o login ou os dados não funcionam | Só o front foi iniciado, ou o `docker compose` foi rodado dentro da pasta `frontend` | Rode `docker compose up --build -d` na raiz e confira que `ps` lista os três serviços |
-| `port is already allocated` | Outro programa (ou containers de outra tentativa) usa a porta | Rode `docker compose down`; se persistir, feche o programa que usa a porta 3000, 8080 ou 5432 |
-| `Cannot connect to the Docker daemon` ou erro de conexão com o Docker | Docker Desktop fechado | Abra o Docker Desktop, espere o ícone indicar que está rodando e repita |
-| O login diz que os dados são inválidos, ou o usuário de demonstração não existe | Banco antigo guardado no volume | `docker compose down -v` e suba de novo |
-| O `.env.example` fala em JavaFX ou porta 6080 | Branch antiga | `git checkout main && git pull` |
-| O backend reinicia sozinho | Banco ainda iniciando, senha do banco diferente da gravada no volume, ou erro de configuração | `docker compose logs --tail=60 backend` mostra o motivo |
-| Erro de autenticação do banco depois de mudar `POSTGRES_PASSWORD` | A senha só vale na primeira criação do volume | `docker compose down -v` (apaga os dados) e suba de novo |
-| `docker: 'compose' is not a docker command` | Docker Compose v2 ausente | Atualize o Docker Desktop |
-| O primeiro build parece parado | Download de dependências | Aguarde; acompanhe com `docker compose logs -f backend` |
+| Sinal | Como agir |
+|---|---|
+| `POSTGRES_PASSWORD is missing a value` | Confira `.env` na raiz e se a variável tem valor. Variáveis do terminal têm prioridade sobre o arquivo. |
+| `bind` ou `port is already allocated` na 5432 | Escolha outra `DB_HOST_PORT` e rode `docker compose up -d --wait db`. Mantenha a porta interna 5432. |
+| `password authentication failed` | Confira a senha já gravada no volume. Se precisar trocá-la, use [o procedimento com senha oculta](senhas-e-chaves.md#senha-do-banco-local). |
+| `database ... does not exist` | Liste os bancos via `postgres` e corrija `POSTGRES_DB`. Verifique as letras maiúsculas. |
+| `Schema validation` ou falta de `cliente_telefone` | Rode a verificação de migrações. A versão 09 cria essa tabela e adiciona campos a `item_pedido`. |
+| Backend em `Restarting`, HTTP 502 ou mensagem genérica de login | O estado `healthy` do banco indica que o servidor aceita conexões. Confira a senha, o destino, as migrações e os logs do backend. |
+| API em `UP` e credenciais de login recusadas | Confira a conta usada e se está ativa. A senha do PostgreSQL é separada da senha da tela. |
+| Docker indisponível | Inicie o Docker Desktop e confira `docker compose version`. |
 
-Se nada disso resolver, copie o resultado de `docker compose ps` e de `docker compose logs --tail=60 backend` ao pedir ajuda. Mais sobre logs em [logs.md](logs.md).
+```sh
+docker compose ps -a
+docker compose logs --tail=100 backend
+docker compose logs --tail=20 frontend
+```
 
-## Ambiente do cliente (hospedado)
-
-O sistema também está publicado para o cliente, e o acesso e a operação estão descritos em [../deploy.md](../deploy.md). No ambiente hospedado, a primeira requisição depois de um tempo parado pode levar cerca de 1 minuto, porque a instância gratuita "dorme".
-
-## Verificação automática
-
-A cada Pull Request para a `main`, o CI sobe o sistema do zero seguindo estes mesmos passos e confere a API, o login e a autorização. Veja [ci.md](ci.md).
+Compartilhe apenas as linhas relevantes, sem senhas, tokens ou dados pessoais. Consulte [logs](logs.md), [CI](ci.md) e [ambiente hospedado](../deploy.md).

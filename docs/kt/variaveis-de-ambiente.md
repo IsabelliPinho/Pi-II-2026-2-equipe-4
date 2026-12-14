@@ -4,25 +4,22 @@ O Gabi Cake é configurado por variáveis de ambiente, em três níveis: as do a
 
 ## 1. Variáveis do `.env` (uso local)
 
-Criadas com `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`).
+Na raiz do projeto, preserve o `.env` local. No PowerShell, `if (!(Test-Path .env)) { Copy-Item .env.example .env }` cria o arquivo apenas quando necessário. No Bash, use `test -f .env || cp .env.example .env`.
 
-| Variável | O que faz | Valor no `.env.example` | Quando mudar |
-|---|---|---|---|
-| `APP_TZ` | Fuso horário do banco, do backend e do front. Evita horários deslocados na agenda | `America/Fortaleza` | Só se a loja mudar de fuso |
-| `POSTGRES_DB` | Nome do banco de dados | `gabicake` | Normalmente nunca |
-| `POSTGRES_USER` | Usuário do banco (o backend usa o mesmo) | `gabicake` | Normalmente nunca |
-| `POSTGRES_PASSWORD` | Senha do banco | `troque_esta_senha` | Para uso fora do computador pessoal, troque por uma senha própria |
-| `DB_HOST_PORT` | Porta do seu computador para acessar o banco com DBeaver, pgAdmin ou `psql` | `5432` | Se a porta 5432 já estiver ocupada |
-| `BACKEND_PORT` | Porta da API no seu computador | `8080` | Veja o aviso abaixo |
-| `FRONTEND_PORT` | Porta do front no navegador | `3000` | Se a porta 3000 já estiver ocupada |
+| Variável | Valor inicial | Como decidir |
+|---|---|---|
+| `APP_TZ` | `America/Fortaleza` | Mantenha o fuso da loja. |
+| `POSTGRES_DB` | `gabicake` | Em volume existente use o nome exato. Por exemplo, `gabicakeDB` e `gabicake` são bancos diferentes. |
+| `POSTGRES_USER` | `gabicake` | Informe o usuário do PostgreSQL que administra as tabelas. |
+| `POSTGRES_PASSWORD` | Obrigatória | Substitua o exemplo antes de iniciar. Em volume existente use a senha já gravada. |
+| `DB_HOST_PORT` | `5432` | Se estiver ocupada ou reservada no Windows, tente `5433`. A conexão entre serviços continua em `db:5432`. |
+| `BACKEND_PORT` | `8080` | Mantenha 8080 porque o nginx usa `backend:8080`. |
+| `FRONTEND_PORT` | `3000` | Se mudar a porta, ajuste os endereços usados no navegador. |
+| `GABICAKE_BACKUP_DIR` | `./backups/migracoes` | Opcional. Pasta privada dos arquivos `.dump` da rotina. Prefira um caminho absoluto fora de pastas sincronizadas e da árvore Git. |
 
-Pontos de atenção:
+O Compose lê o ambiente do terminal com precedência sobre o arquivo. Em caso de dúvida, abra outro terminal e use `docker compose config --quiet`. Esse comando valida o arquivo sem imprimir os segredos. A verificação de conexão é feita por `docker compose run --rm atualizar-banco --verificar`.
 
-- **`POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD` só valem na primeira criação do banco**, quando o volume está vazio. Mudar o `.env` depois não altera um banco que já existe: ou você apaga o volume (`docker compose down -v`, o que apaga os dados) ou troca a senha dentro do banco (veja [senhas-e-chaves.md](senhas-e-chaves.md)).
-- **Mude `BACKEND_PORT` com cuidado.** O nginx do front encaminha `/api/` para `http://backend:8080/`, com a porta fixa no arquivo `frontend/nginx.conf`. Se você trocar `BACKEND_PORT`, o backend passa a escutar em outra porta e o front deixa de encontrá-lo, a menos que você edite o `nginx.conf` também. Para uso normal, mantenha `8080`.
-- `DB_HOST_PORT` só afeta o acesso de fora. Dentro do Docker, o backend acessa o banco por `db:5432`, e essa porta não muda.
-- `FRONTEND_PORT` só afeta a porta do seu computador. Dentro do container, o nginx escuta na porta 80.
-- Sem o arquivo `.env`, o `docker-compose.yml` usa valores padrão para o banco, mas o backend não recebe a senha. **Sempre crie o `.env`** antes de subir.
+O PostgreSQL cria usuário, senha e banco ao inicializar um volume vazio. Alterar o `.env` em um volume antigo muda a configuração das conexões, mas mantém as contas e os bancos gravados. Consulte [diagnóstico](subir-do-zero.md) e [troca de senha](senhas-e-chaves.md#senha-do-banco-local).
 
 ## 2. Variáveis que o `docker-compose.yml` repassa ao backend
 
@@ -48,7 +45,7 @@ Não estão no `.env.example`. Para usar uma delas localmente, acrescente a linh
 |---|---|---|
 | `APP_AUTH_ENABLED` | Liga ou desliga a autorização por token e perfil | O padrão é `true` (ligada). Só desligue para depuração local e **nunca** em ambiente hospedado |
 | `BCRYPT_STRENGTH` | Custo do hash BCrypt das senhas | O padrão é `10`, o mesmo usado nos hashes do seed. Valores maiores deixam o login mais lento. Hashes antigos são atualizados no próximo login |
-| `SPRING_JPA_SHOW_SQL` | Mostra no log cada comando SQL | Útil para depurar, mas deixa o log ruidoso. O padrão local é `true` (definido em `backend/src/main/resources/application.properties`); no ambiente hospedado ele é `false` |
+| `SPRING_JPA_SHOW_SQL` | Mostra no log cada comando SQL | Útil para depurar, mas deixa o log ruidoso. O padrão local é `false` (definido em `backend/src/main/resources/application.properties`); no ambiente hospedado ele é `false` |
 | `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` | Máximo de conexões do backend com o banco | Usado no ambiente hospedado (`5`) para respeitar o limite do plano gratuito |
 | `JAVA_TOOL_OPTIONS` | Opções da JVM, como limite de memória | Usado no ambiente hospedado (`-Xmx320m -XX:+UseSerialGC`) |
 

@@ -58,31 +58,25 @@ Para conferir que o usuário existe, sem mostrar o hash: `select login, ativo fr
 
 ## Senha do banco local
 
-A senha do Postgres local vem do arquivo `.env` (cópia do `.env.example`). Ela só é aplicada **quando o volume do banco é criado**. Mudar o valor no `.env` depois não muda a senha de um banco que já existe. Há dois caminhos.
+O PostgreSQL define a senha na criação do volume. Em uma cópia nova do repositório, recupere o `.env` local ou informe a senha já usada pelo banco. A senha do PostgreSQL é independente da usada na tela de login.
 
-**Opção 1: apagar os dados e recriar.** Perde tudo, use só em ambiente de teste:
+Para **trocar** a senha, combine uma pausa com a equipe e faça uma [cópia de segurança](backup-restauracao.md). Os exemplos usam o proprietário `gabicake`. Substitua esse nome se `POSTGRES_USER` for diferente.
 
-```bash
-docker compose down -v
-# edite o .env com a senha nova
-docker compose up --build -d
+```sh
+docker compose stop backend
+docker compose exec db psql -X -U gabicake -d postgres
 ```
 
-**Opção 2: manter os dados.** Faça um backup antes ([backup-restauracao.md](backup-restauracao.md)). Troque a senha dentro do banco, trocando `NOME_DO_USUARIO_DO_BANCO` pelo valor de `POSTGRES_USER` do seu `.env`:
+No prompt do `psql`, use `\password` e digite a nova senha duas vezes. Saia com `\q`. Esse comando altera apenas o usuário conectado. Se a conexão administrativa falhar, consulte o responsável pelo banco.
 
-```bash
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
-alter user NOME_DO_USUARIO_DO_BANCO password 'SENHA_NOVA';
-SQL
+Atualize `POSTGRES_PASSWORD` no `.env` com a mesma senha. Aspas simples no arquivo preservam caracteres como `$`. Verifique se há valores antigos no terminal. Confira a conexão antes de subir a aplicação.
+
+```sh
+docker compose up -d --wait db
+docker compose run --rm atualizar-banco --verificar
 ```
 
-Depois edite o `.env` com a mesma senha nova e recrie o backend:
-
-```bash
-docker compose up -d --force-recreate backend
-```
-
-As variáveis do `.env` estão descritas em [variaveis-de-ambiente.md](variaveis-de-ambiente.md).
+Caso apareçam pendências, siga [Migrações](migracoes.md). Se estiver atualizado, use `docker compose up -d`.
 
 ## Senha do banco hospedado
 
