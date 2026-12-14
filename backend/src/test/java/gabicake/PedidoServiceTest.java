@@ -204,6 +204,9 @@ class PedidoServiceTest {
         pedido.setDataPrevista(LocalDateTime.now().minusDays(5));
         Pedido alteracao = new Pedido();
         alteracao.setDataPrevista(pedido.getDataPrevista());
+        var linha = new com.gabicake.api.entity.ItemPedidoEntity();
+        linha.setValorItem(BigDecimal.TEN);
+        pedido.setItens(List.of(linha));
         alteracao.setDesconto(new BigDecimal("5.00"));
 
         assertNotNull(service.atualizar(15L, alteracao, null));
@@ -225,7 +228,7 @@ class PedidoServiceTest {
     void idGiganteNaoViraOPedidoUm() {
         assertStatus(HttpStatus.NOT_FOUND, () -> service.buscarUm(4294967297L));
         assertStatus(HttpStatus.NOT_FOUND, () -> service.atualizar(4294967297L, alteracao("CANCELADO"), null));
-        verify(pedidos, never()).findById(anyInt());
+        verify(pedidos, never()).buscarParaAtualizar(anyInt());
     }
 
     @Test
@@ -295,6 +298,7 @@ class PedidoServiceTest {
         assertStatus(HttpStatus.BAD_REQUEST, () -> service.registrar(muitoPesado));
 
         Pedido valido = pedidoNovo();
+        when(produtos.findById(2).orElseThrow().getUnidade()).thenReturn("KG");
         valido.getItens().get(0).setPeso(new BigDecimal("1.250"));
         assertNotNull(service.registrar(valido));
     }
@@ -335,7 +339,7 @@ class PedidoServiceTest {
         var dto = new VerificacaoEntregaDTO();
         dto.setBairro("Centro");
         dto.setRua("Rua A");
-        dto.setCep("63540-000");
+        dto.setCep("63700-615");
         dto.setNumCasa("1");
         return dto;
     }
@@ -409,7 +413,7 @@ class PedidoServiceTest {
         loja.setLongitude(BigDecimal.ZERO);
         loja.setRaioEntregaKm(BigDecimal.ONE);
         when(lojas.buscarConfiguracao()).thenReturn(Optional.of(loja));
-        when(geo.localizar("Rua A", "1", "Centro", "63540-000"))
+        when(geo.localizar("Rua A", "1", "Centro", "63700-615"))
                 .thenReturn(new Geocodificador.Ponto(0, 0.008), new Geocodificador.Ponto(0, 0.010));
         assertEquals(true, service.verificarRaioEntrega(endereco()).disponivel());
         assertEquals(false, service.verificarRaioEntrega(endereco()).disponivel());
@@ -448,6 +452,8 @@ class PedidoServiceTest {
         var p = pedidoNovo();
         ProdutoEntity produto = mock(ProdutoEntity.class);
         when(produto.getId()).thenReturn(5);
+        when(produto.getUnidade()).thenReturn("UN");
+        when(produto.getPreco()).thenReturn(BigDecimal.TEN);
         when(produtos.findById(5)).thenReturn(Optional.of(produto));
         p.getItens().getFirst().setIdProduto(5L);
         assertStatus(HttpStatus.CONFLICT, () -> service.registrar(p));
@@ -483,10 +489,10 @@ class PedidoServiceTest {
             pedido.setEntregaRua("Rua A");
             pedido.setEntregaNumCasa("1");
             pedido.setEntregaBairro("Centro");
-            pedido.setEntregaCep("63540-000");
+            pedido.setEntregaCep("63700-615");
         }
 
-        when(pedidos.findById(id)).thenReturn(Optional.of(pedido));
+        when(pedidos.buscarParaAtualizar(id)).thenReturn(Optional.of(pedido));
         return pedido;
     }
 
@@ -497,6 +503,8 @@ class PedidoServiceTest {
 
         ProdutoEntity produto = mock(ProdutoEntity.class);
         when(produto.getId()).thenReturn(2);
+        when(produto.getUnidade()).thenReturn("UN");
+        when(produto.getPreco()).thenReturn(new BigDecimal("85.00"));
         when(produtos.findById(2)).thenReturn(Optional.of(produto));
 
         ItemPedido item = new ItemPedido();
@@ -510,6 +518,73 @@ class PedidoServiceTest {
         pedido.setFormaEntrega("retirada");
         pedido.setItens(List.of(item));
         return pedido;
+    }
+
+    @Test
+    void protegeHistoricoMesmoSemAlteracaoDeStatus() {
+        for (String status : List.of("ATENDIDO", "ENTREGUE", "CANCELADO")) {
+            var encerrado = pedidoExistente(50, status, "RETIRADA", "G");
+            var data = encerrado.getDataPrevista();
+            var patch = new Pedido();
+            patch.setDataPrevista(data.plusDays(1));
+            patch.setDesconto(BigDecimal.ONE);
+            assertStatus(HttpStatus.CONFLICT, () -> service.atualizar(50L, patch));
+            assertEquals(data, encerrado.getDataPrevista());
+            assertEquals(BigDecimal.ZERO, encerrado.getDesconto());
+        }
+        verify(pedidos, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void centroDeOutraCidadeNaoPassaNaPreviaNemNaGravacao() {
+        var destino = endereco();
+        destino.setCep("01001-000");
+        assertEquals(false, service.verificarRaioEntrega(destino).disponivel());
+        var p = pedidoNovo();
+        p.setFormaEntrega("ENTREGA");
+        p.setEntregaRua("Rua A");
+        p.setEntregaNumCasa("1");
+        p.setEntregaBairro("Centro");
+        p.setEntregaCep(destino.getCep());
+        assertStatus(HttpStatus.CONFLICT, () -> service.registrar(p));
+        pedidoExistente(51, "PENDENTE", "ENTREGA", "G");
+        var patch = new Pedido();
+        patch.setEntregaCep(destino.getCep());
+        assertStatus(HttpStatus.CONFLICT, () -> service.atualizar(51L, patch));
+        verify(pedidos, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cobraPesoVezesQuantidadeERejeitaDescontoExcessivo() {
+        var dto = pedidoNovo();
+        var item = dto.getItens().getFirst();
+        when(produtos.findById(2).orElseThrow().getUnidade()).thenReturn("KG");
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.registrar(dto));
+        item.setPeso(new BigDecimal("3"));
+        item.setValorItem(BigDecimal.ONE);
+        dto.setDesconto(new BigDecimal("10.50"));
+        var salvo = service.registrar(dto);
+        assertEquals(new BigDecimal("244.50"), salvo.getItens().getFirst().getValorItem().subtract(salvo.getDesconto()));
+        item.setQuantidade(2);
+        item.setPeso(new BigDecimal("1.251"));
+        assertEquals(new BigDecimal("212.67"), service.registrar(dto).getItens().getFirst().getValorItem());
+        dto.setDesconto(new BigDecimal("212.68"));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.registrar(dto));
+    }
+
+    @Test
+    void cobraPorUnidadeOuCentoSemPeso() {
+        var dto = pedidoNovo();
+        var item = dto.getItens().getFirst();
+        var produto = produtos.findById(2).orElseThrow();
+        for (String unidade : List.of("UN", "CENTO")) {
+            when(produto.getUnidade()).thenReturn(unidade);
+            item.setQuantidade(3);
+            item.setPeso(null);
+            assertEquals(new BigDecimal("255.00"), service.registrar(dto).getItens().getFirst().getValorItem());
+            item.setPeso(BigDecimal.TEN);
+            assertStatus(HttpStatus.BAD_REQUEST, () -> service.registrar(dto));
+        }
     }
 
     private static Pedido alteracao(String status) {

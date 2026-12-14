@@ -146,7 +146,7 @@ class PersistenciaEssencialTest {
         PedidoEntity pedido = pedido(data, "PENDENTE");
 
         em.createNativeQuery(
-                "insert into produto(nome, preco) values ('Bolo teste', 80.00)"
+                "insert into produto(nome, preco, unidade) values ('Bolo teste', 80.00, 'KG')"
         ).executeUpdate();
 
         ProdutoEntity produto = em.createQuery(
@@ -463,7 +463,7 @@ class PersistenciaEssencialTest {
         p.setEntregaBairro("Centro");
         p.setEntregaNumCasa("10");
         p.setEntregaCep("63000-000");
-        em.createNativeQuery("insert into produto(nome, preco) values ('Produto para edição', 20)").executeUpdate();
+        em.createNativeQuery("insert into produto(nome, preco, unidade) values ('Produto para edição', 20, 'UN')").executeUpdate();
         var produto = em.createQuery("from ProdutoEntity where nome = 'Produto para edição'", ProdutoEntity.class)
                 .getSingleResult();
         var antigo = new ItemPedidoEntity();
@@ -487,6 +487,7 @@ class PersistenciaEssencialTest {
         assertEquals(1, salvo.getItens().size());
         assertEquals("Flores", salvo.getItens().getFirst().getTema());
         assertEquals(3, salvo.getItens().getFirst().getQuantidade());
+        assertEquals(new BigDecimal("60.00"), salvo.getItens().getFirst().getValorItem());
         assertTrue(salvo.getEntregaRua() == null && salvo.getEntregaBairro() == null
                 && salvo.getEntregaCep() == null && salvo.getEntregaNumCasa() == null);
         assertEquals(new BigDecimal("5.50"), salvo.getDesconto());
