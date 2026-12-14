@@ -66,7 +66,9 @@ function Clientes({
     const [contagem, setContagem] = useState(null);
 
     const [modal, setModal] = useState(null);
-    const [clienteAtivo, setClienteAtivo] = useState(null);
+    const clienteAtivo = modal?.tipo === "visualizar" ? modal.cliente : null;
+    const clienteExcluir = modal?.tipo === "excluir" ? modal.cliente : null;
+    const temPedidos = clienteExcluir && (contagem?.[clienteExcluir.id] ?? 0) > 0;
     const [form, setForm] = useState(FORM_VAZIO);
     const [erroModal, setErroModal] = useState("");
     const [ocupado, setOcupado] = useState(false);
@@ -157,6 +159,7 @@ function Clientes({
     }
 
     function abrirCadastro(evento) {
+        if (modal) return;
         if (evento) {
             evento.preventDefault();
             evento.stopPropagation();
@@ -167,15 +170,13 @@ function Clientes({
         setForm({ ...FORM_VAZIO });
         setErroModal("");
         setAviso("");
-        setClienteAtivo(null);
-        setModal("cadastrar");
+        setModal({ tipo: "cadastrar" });
     }
 
     function fecharModal() {
         if (ocupado) return;
 
         setModal(null);
-        setClienteAtivo(null);
         setErroModal("");
     }
 
@@ -241,40 +242,48 @@ function Clientes({
     }
 
     async function abrirVisualizar(cliente) {
+        if (modal) return;
+
         setAviso("");
         setErroModal("");
-        setClienteAtivo(cliente);
-        setModal("visualizar");
+        const janela = { tipo: "visualizar", cliente };
+        setModal(janela);
 
+        // Cada abertura tem sua própria referência, mesmo ao reabrir o mesmo cliente.
         try {
             const completo = await buscarClientePorId(cliente.id);
-            setClienteAtivo({ ...cliente, ...completo });
-        } catch (e) {
-            setErroModal(
-                e.message || "Não foi possível carregar os dados do cliente."
+            setModal((atual) =>
+                atual === janela
+                    ? { ...janela, cliente: { ...cliente, ...completo } }
+                    : atual
             );
+        } catch (e) {
+            const erro = e.message || "Não foi possível carregar os dados do cliente.";
+            setModal((atual) => atual === janela ? { ...janela, erro } : atual);
         }
     }
 
     function abrirExcluir(cliente) {
+        if (modal || !podeExcluirCliente(obterPerfil())) return;
+
         setAviso("");
         setErroModal("");
-        setClienteAtivo(cliente);
-        setModal("excluir");
+        const { id, nome } = cliente;
+        setModal({ tipo: "excluir", cliente: { id, nome } });
     }
 
     async function confirmarExclusao() {
-        if (ocupado || !clienteAtivo) return;
+        if (ocupado || !clienteExcluir || temPedidos || !podeExcluirCliente(obterPerfil())) return;
 
+        const { id, nome } = clienteExcluir;
         setOcupado(true);
         setErroModal("");
 
         try {
-            await excluirCliente(clienteAtivo.id);
+            await excluirCliente(id);
 
             setModal(null);
-            setAviso(`Cliente ${clienteAtivo.nome} excluído com sucesso.`);
-            setClienteAtivo(null);
+            setAviso(`Cliente ${nome} excluído com sucesso.`);
             tentarNovamente();
         } catch (e) {
             setErroModal(
@@ -520,7 +529,7 @@ function Clientes({
                             boxShadow: "0 8px 30px rgba(0, 0, 0, 0.2)"
                         }}
                     >
-                        {modal === "cadastrar" && (
+                        {modal.tipo === "cadastrar" && (
                             <form onSubmit={salvarCadastro}>
                                 <h2>Cadastrar cliente</h2>
 
@@ -622,7 +631,7 @@ function Clientes({
                             </form>
                         )}
 
-                        {modal === "visualizar" && clienteAtivo && (
+                        {clienteAtivo && (
                             <div>
                                 <h2>Dados do cliente</h2>
 
@@ -653,9 +662,9 @@ function Clientes({
                                     </dd>
                                 </dl>
 
-                                {erroModal && (
+                                {modal.erro && (
                                     <p className="clientes-modal-erro" role="alert">
-                                        {erroModal}
+                                        {modal.erro}
                                     </p>
                                 )}
 
@@ -667,18 +676,18 @@ function Clientes({
                             </div>
                         )}
 
-                        {modal === "excluir" && clienteAtivo && (
+                        {clienteExcluir && (
                             <div>
                                 <h2>Excluir cliente</h2>
 
                                 <p>
-                                    Deseja excluir <strong>{clienteAtivo.nome}</strong>?
+                                    Deseja excluir <strong>{clienteExcluir.nome}</strong>?
                                     Essa ação não pode ser desfeita.
                                 </p>
 
-                                {(contagem?.[clienteAtivo.id] ?? 0) > 0 && (
+                                {temPedidos && (
                                     <p className="clientes-modal-erro" role="alert">
-                                        Este cliente tem {contagem[clienteAtivo.id]}
+                                        Este cliente tem {contagem[clienteExcluir.id]}
                                         {" "}pedido(s) vinculado(s) e não pode ser excluído.
                                     </p>
                                 )}
@@ -701,10 +710,7 @@ function Clientes({
                                     <button
                                         type="button"
                                         onClick={confirmarExclusao}
-                                        disabled={
-                                            ocupado ||
-                                            (contagem?.[clienteAtivo.id] ?? 0) > 0
-                                        }
+                                        disabled={ocupado || temPedidos}
                                     >
                                         {ocupado ? "Excluindo..." : "Excluir"}
                                     </button>
