@@ -12,14 +12,14 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
     const [statusModal, setStatusModal] = useState("idle");
 
     const [personalizacao, setPersonalizacao] = useState({
-        tamanho: "1kg",
-        recheio1: "Brigadeiro",
-        recheio2: "Brigadeiro",
-        andar: "Andar único",
+        tamanho: "",
+        recheio1: "",
+        recheio2: "",
+        andar: "",
         tema: "",
-        cobertura: "Ninho",
+        cobertura: "",
         decoracao: "",
-        massa: "Branca",
+        massa: "",
         restricoes: ""
     });
 
@@ -48,13 +48,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
 
             setProdutos(produtosNormalizados);
 
-            if (produtosNormalizados.length > 0) {
-                setProdutoSelecionado(
-                    String(produtosNormalizados[0].id)
-                );
-            } else {
-                setProdutoSelecionado("");
-            }
+            setProdutoSelecionado("");
         } catch (erro) {
             console.error("Erro ao carregar produtos:", erro);
 
@@ -107,6 +101,20 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
             return;
         }
 
+        if (
+            !personalizacao.tamanho.trim() ||
+            !personalizacao.recheio1.trim() ||
+            !personalizacao.andar.trim() ||
+            !personalizacao.tema.trim() ||
+            !personalizacao.cobertura.trim() ||
+            !personalizacao.massa.trim()
+        ) {
+            setMensagemErro(
+                "Preencha todos os campos obrigatórios (*) sem deixar apenas espaços em branco."
+            );
+            return;
+        }
+
         if (!adicionarCarrinho) {
             setMensagemErro(
                 "Não foi possível adicionar o produto ao carrinho."
@@ -143,6 +151,18 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                 restricoes: personalizacao.restricoes.trim()
             });
 
+            setProdutoSelecionado("");
+            setPersonalizacao({
+                tamanho: "",
+                recheio1: "",
+                recheio2: "",
+                andar: "",
+                tema: "",
+                cobertura: "",
+                decoracao: "",
+                massa: "",
+                restricoes: ""
+            });
             setStatusModal("success");
         } catch (erro) {
             console.error(
@@ -234,6 +254,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                             )
                                         }
                                     >
+                                        <option value="">Selecione um produto</option>
                                         {produtos.map((produto) => (
                                             <option
                                                 key={produto.id}
@@ -273,6 +294,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                     )
                                 }
                             >
+                                <option value="">Selecione o tamanho</option>
                                 <option>1kg</option>
                                 <option>2kg</option>
                                 <option>3kg</option>
@@ -300,6 +322,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                     )
                                 }
                             >
+                                <option value="">Selecione o 1º recheio</option>
                                 <option>Brigadeiro</option>
                                 <option>Beijinho</option>
                                 <option>Ninho</option>
@@ -345,6 +368,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                     )
                                 }
                             >
+                                <option value="">Selecione o andar</option>
                                 <option>Andar único</option>
                                 <option>2 andares</option>
                                 <option>3 andares</option>
@@ -389,6 +413,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                     )
                                 }
                             >
+                                <option value="">Selecione a cobertura</option>
                                 <option>Ninho</option>
                                 <option>Chantilly</option>
                                 <option>Ganache</option>
@@ -431,6 +456,7 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                                     )
                                 }
                             >
+                                <option value="">Selecione a massa</option>
                                 <option>Branca</option>
                                 <option>Chocolate</option>
                                 <option>Red Velvet</option>
@@ -467,7 +493,6 @@ function Pedido({ adicionarCarrinho, voltarDashboard }) {
                             carregando ||
                             !!erro ||
                             produtos.length === 0 ||
-                            !produtoSelecionado ||
                             statusModal === "processing"
                         }
                     >
