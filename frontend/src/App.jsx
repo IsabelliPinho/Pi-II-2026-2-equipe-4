@@ -195,6 +195,7 @@ function App() {
                     "Não foi possível criar o pedido."
                 );
             }
+            throw erro;
         }
     }
 

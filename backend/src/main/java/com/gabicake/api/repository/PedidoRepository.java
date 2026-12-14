@@ -29,8 +29,8 @@ public interface PedidoRepository extends JpaRepository<PedidoEntity, Integer> {
     @Query("""
         select p from PedidoEntity p
         where (:status is null or p.statusPedido = :status)
-          and (cast(:inicio as LocalDateTime) is null or p.dataPrevista >= :inicio)
-          and (cast(:fim as LocalDateTime) is null or p.dataPrevista < :fim)
+          and p.dataPrevista >= :inicio
+          and p.dataPrevista < :fim
         order by p.dataPrevista, p.id
         """)
     List<PedidoEntity> consultarResumos(@Param("status") String status,
