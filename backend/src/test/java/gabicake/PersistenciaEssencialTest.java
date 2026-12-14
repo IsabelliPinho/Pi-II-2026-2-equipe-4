@@ -6,6 +6,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.Set;
 import com.gabicake.api.model.Cliente;
+import com.gabicake.api.model.Pedido;
+import com.gabicake.api.model.ItemPedido;
+import com.gabicake.api.service.PedidoService;
+import com.gabicake.api.controller.ConfiguracaoLojaController;
+import com.gabicake.api.controller.ConfiguracaoLojaController.Configuracao;
+import com.gabicake.api.controller.FinanceiroController;
 import com.gabicake.api.service.ClienteService;
 import com.gabicake.api.exception.ApiException;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -77,6 +83,7 @@ class PersistenciaEssencialTest {
                 .filter(item -> id.equals(item.id())).toList();
         assertEquals(1, encontrados.size());
         assertEquals(lista, encontrados.getFirst().telefones());
+        assertTrue(clientes.buscar("+55 (88) 3222.1234").stream().anyMatch(item -> id.equals(item.id())));
         clientes.deletar(id);
         em.clear();
         assertTrue(clientes.buscar("8832221234").stream().noneMatch(item -> id.equals(item.id())));
@@ -418,5 +425,120 @@ class PersistenciaEssencialTest {
         sessao.setExpiraEm(criadaEm.plusHours(8));
         sessao.setRevogadaEm(revogadaEm);
         return sessao;
+    }
+
+    @Autowired PedidoService servico;
+    @Autowired ConfiguracaoLojaController configuracao;
+    @Autowired FinanceiroController financeiro;
+
+    @Test
+    void consultaIncluiOsDoisDiasFiltraStatusEAgendaTrazHorario() {
+        LocalDateTime inicio = LocalDateTime.of(2050, 5, 1, 0, 0);
+        var a = pedidos.save(pedido(inicio, "PENDENTE"));
+        var b = pedidos.save(pedido(inicio.plusDays(2).minusSeconds(1), "PENDENTE"));
+        var c = pedidos.save(pedido(inicio.plusDays(2), "PENDENTE"));
+        var d = pedidos.save(pedido(inicio.plusHours(5), "CANCELADO"));
+        pedidos.flush();
+        em.clear();
+        var lista = servico.consultarPedidosResumidos("pendente", "2050-05-01", "2050-05-02");
+        assertEquals(List.of(a.getId().longValue(), b.getId().longValue()),
+                lista.stream().map(p -> p.getId()).toList());
+        assertEquals(a.getCliente().getNome(), lista.getFirst().getNomeCliente());
+        assertTrue(servico.consultarPedidosResumidos(null, "2050-05-03", null).stream()
+                .anyMatch(p -> p.getId().equals(c.getId().longValue())));
+        assertTrue(servico.consultarPedidosResumidos(null, null, "2050-05-01").stream()
+                .anyMatch(p -> p.getId().equals(d.getId().longValue())));
+        var agenda = servico.consultarAgenda("2050-05-01").pedidos();
+        assertEquals(1, agenda.size());
+        assertEquals(inicio, agenda.getFirst().dataPrevista());
+    }
+
+    @Test
+    void patchSubstituiItensETrocaClienteSemManterEnderecoDeEntrega() {
+        var data = LocalDateTime.now().plusYears(2);
+        var p = pedido(data, "PENDENTE");
+        var outro = pedido(data, "PENDENTE").getCliente();
+        p.setFormaEntrega("ENTREGA");
+        p.setEntregaRua("Rua A");
+        p.setEntregaBairro("Centro");
+        p.setEntregaNumCasa("10");
+        p.setEntregaCep("63000-000");
+        em.createNativeQuery("insert into produto(nome, preco) values ('Produto para edição', 20)").executeUpdate();
+        var produto = em.createQuery("from ProdutoEntity where nome = 'Produto para edição'", ProdutoEntity.class)
+                .getSingleResult();
+        var antigo = new ItemPedidoEntity();
+        antigo.setProduto(produto);
+        antigo.setQuantidade(1);
+        p.setItens(List.of(antigo));
+        pedidos.saveAndFlush(p);
+        em.clear();
+        var alteracao = new Pedido();
+        alteracao.setFormaEntrega("RETIRADA");
+        alteracao.setIdCliente(outro.getId().longValue());
+        var novo = new ItemPedido();
+        novo.setIdProduto(produto.getId().longValue());
+        novo.setQuantidade(3);
+        novo.setTema("  Flores  ");
+        alteracao.setItens(List.of(novo));
+        servico.atualizar(p.getId().longValue(), alteracao);
+        em.clear();
+        var salvo = servico.buscarUm(p.getId().longValue());
+        assertEquals(alteracao.getIdCliente(), salvo.getIdCliente());
+        assertEquals(1, salvo.getItens().size());
+        assertEquals("Flores", salvo.getItens().getFirst().getTema());
+        assertEquals(3, salvo.getItens().getFirst().getQuantidade());
+        assertTrue(salvo.getEntregaRua() == null && salvo.getEntregaBairro() == null
+                && salvo.getEntregaCep() == null && salvo.getEntregaNumCasa() == null);
+        assertEquals(new BigDecimal("5.50"), salvo.getDesconto());
+    }
+
+    @Test
+    void configuracaoValidaCoordenadasPrazoEUrlFinanceira() {
+        for (var dados : List.of(
+                new Configuracao("Loja", null, null, BigDecimal.ONE, -1, null),
+                new Configuracao("Loja", BigDecimal.ZERO, null, BigDecimal.ONE, 12, null),
+                new Configuracao("Loja", null, null, BigDecimal.ZERO, 12, null),
+                new Configuracao("Loja", null, null, BigDecimal.ONE, 12, "http://example.org"),
+                new Configuracao("Loja", null, null, BigDecimal.ONE, 12, "https://example.org/EXEMPLO-ID/"))) {
+            assertEquals(400, assertThrows(ApiException.class, () -> configuracao.salvar(dados)).getStatus().value());
+        }
+        var url = "https://example.org/planilha-teste";
+        configuracao.salvar(new Configuracao("Loja", null, null, BigDecimal.ONE, 24, url));
+        em.clear();
+        assertEquals(24, configuracao.consultar().antecedenciaMinimaHoras());
+        assertEquals(url, financeiro.acessarPlanilha().get("url"));
+        configuracao.salvar(new Configuracao("Loja", null, null, BigDecimal.ONE, 24, null));
+        assertEquals(404, assertThrows(ApiException.class, financeiro::acessarPlanilha).getStatus().value());
+    }
+
+    @Autowired org.springframework.web.context.WebApplicationContext contexto;
+    @Autowired tools.jackson.databind.ObjectMapper mapper;
+
+    @Test
+    void swaggerDocumentaFiltrosRespostasEPermissoes() throws Exception {
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(contexto).build();
+        var resposta = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/v3/api-docs")).andReturn().getResponse();
+        assertEquals(200, resposta.getStatus());
+        var api = mapper.readTree(resposta.getContentAsByteArray());
+        var rotas = api.path("paths");
+        assertTrue(rotas.path("/auth/login").path("post").path("security").isEmpty());
+        assertTrue(rotas.path("/pedidos/{id}").path("get").path("security").isArray());
+        assertTrue(!rotas.path("/pedidos/{id}").path("get").path("responses").has("403"));
+        assertTrue(rotas.path("/configuracao/loja").path("put").path("responses").has("403"));
+        assertEquals(3, rotas.path("/pedidos/consulta").path("get").path("parameters").size());
+        var schemas = api.path("components").path("schemas");
+        assertTrue(schemas.has("Erro"));
+        assertTrue(schemas.path("Compromisso").path("properties").has("dataPrevista"));
+    }
+
+    @Test
+    void rejeitaIdentificadoresQuantidadesEHorasFracionarios() {
+        assertThrows(tools.jackson.core.JacksonException.class,
+                () -> mapper.readValue("{\"idCliente\":1.7}", Pedido.class));
+        assertThrows(tools.jackson.core.JacksonException.class,
+                () -> mapper.readValue("{\"quantidade\":2.7}", ItemPedido.class));
+        assertThrows(tools.jackson.core.JacksonException.class,
+                () -> mapper.readValue("{\"antecedenciaMinimaHoras\":1.8}", Configuracao.class));
     }
 }

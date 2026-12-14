@@ -28,7 +28,7 @@ public final class RegrasDeAcesso {
             new Regra("POST", "/clientes/cadastro", TODOS),
             new Regra("GET", "/clientes/busca", TODOS),
             new Regra("GET", "/clientes/{id}", TODOS),
-            // Excluir cliente é irreversível: fora da matriz, então fica com o gerente
+            // Excluir cliente é irreversível: fora da matriz, então fica com o gerente até a equipe decidir
             new Regra("DELETE", "/clientes/{id}", SO_GERENTE),
             new Regra("POST", "/pedidos/cadastro", TODOS),
             new Regra("GET", "/pedidos/consulta", TODOS),
@@ -38,6 +38,8 @@ public final class RegrasDeAcesso {
             new Regra("GET", "/agenda", TODOS),
             new Regra("GET", "/lembretes/pedidos-proximos", TODOS),
             new Regra("GET", "/financeiro/acesso", SO_GERENTE),
+            new Regra("GET", "/configuracao/loja", SO_GERENTE),
+            new Regra("PUT", "/configuracao/loja", SO_GERENTE),
             new Regra("GET", "/listar/produtos", TODOS),
             // Fora da matriz (decisão da equipe a confirmar): login obrigatório
             new Regra("POST", "/verificar/entrega", TODOS),

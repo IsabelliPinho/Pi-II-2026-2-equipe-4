@@ -1,489 +1,151 @@
-# **CONTRATO DA API** 
+# Gabi Cake · Contrato da API 0.2.0
 
-**Projeto Integrador II — Equipe 4-Gabi Cake**
+Projeto Integrador II · Equipe 4
 
-O documento define as 16 rotas HTTP da API do sistema Gabi Cake, derivadas diretamente dos Requisitos Funcionais (RF 001 a RF012).
+A API usa JSON e nomes de campos em camelCase. Consulte os modelos em `/swagger-ui/index.html` ou baixe a especificação em `/v3/api-docs`. No Swagger, faça login e informe apenas o valor de `token` no botão **Authorize**. Nas demais ferramentas, envie o cabeçalho `Authorization: Bearer <token>`.
 
-## **Requisitos Funcionais Mapeados**
+Datas usam `AAAA-MM-DD`. Horários usam a hora local da loja, como `2027-08-14T15:30:00`. Mantenha a JVM e o banco no mesmo fuso. O Docker Compose usa `America/Fortaleza` por padrão. Identificadores, quantidades e horas de antecedência são inteiros. Valores monetários estão em reais.
 
-* **RF001** — Cadastro de clientes  
-* **RF002** — Busca de clientes  
-* **RF003** — Registro e consulta de pedidos  
-* **RF004** — Alteração e atualização de pedidos  
-* **RF005** — Forma de entrega ou retirada  
-* **RF006** — Organização da agenda  
-* **RF007** — Acompanhamento de pedidos pendentes  
-* **RF008** — Lembrete de pedidos próximos do prazo  
-* **RF009** — Cancelamento de pedidos  
-* **RF010** — Controle financeiro
-* **RF011** — Verificação do raio de entrega
-* **RF012** _ Autenticação e controle de sessão 
+## Operações e acesso
 
-## **Convenções Gerais**
+“Equipe” inclui os perfis GERENTE e FUNCIONARIO. O acesso da gerência à planilha depende também das permissões no serviço que a hospeda.
 
-* Formato de entrada e saída: application/json  
-* Datas: YYYY-MM-DD  
-* Data e hora: YYYY-MM-DDTHH:mm:ss  
-* Valores monetários: Número decimal positivo, em reais.  
-* Nomenclatura: camelCase nos campos JSON.( as colunas do banco estão em snake_case)
-* Identificadores: Números inteiros (Long / Integer).  
-* Status de pedido permitidos: PENDENTE, CONFIRMADO, EM_PRODUCAO, PRONTO, ENTREGUE, ATENDIDO, CANCELADO  
-* Formas de atendimento permitidas: ENTREGA, RETIRADA  
+| Método e rota | Acesso | Sucesso | Resultado |
+|---|---|---|---|
+| POST `/auth/login` | Público | 200 | Identificação, perfis e token |
+| POST `/auth/logout` | Equipe | 204 | Revoga o token, sem corpo |
+| POST `/usuarios/cadastro` | Gerente | 201 | Usuário com perfis e indicador ativo |
+| POST `/clientes/cadastro` | Equipe | 201 | Cliente cadastrado com ID |
+| GET `/clientes/busca?busca=texto` | Equipe | 200 | Lista com id, nome e telefones |
+| GET `/clientes/{id}` | Equipe | 200 | Cliente completo |
+| DELETE `/clientes/{id}` | Gerente | 204 | Exclui cliente sem pedidos vinculados |
+| GET `/listar/produtos` | Equipe | 200 | Lista com id, nome e preco |
+| POST `/pedidos/cadastro` | Equipe | 201 | Pedido pendente com itens |
+| GET `/pedidos/consulta` | Equipe | 200 | Lista resumida com filtros opcionais |
+| GET `/pedidos/{id}` | Equipe | 200 | Pedido completo com itens |
+| PATCH `/pedidos/{id}` | Equipe | 200 | id, statusPedido e atualizadoEm. Só gerente cancela |
+| GET `/agenda?data=2027-08-14` | Equipe | 200 | Pedidos ativos no dia e seus horários |
+| GET `/lembretes/pedidos-proximos?dias=2` | Equipe | 200 | Pedidos ativos no intervalo |
+| POST `/verificar/entrega` | Equipe | 200 | disponivel e mensagem |
+| GET `/configuracao/loja` | Gerente | 200 | Configuração atual da loja |
+| PUT `/configuracao/loja` | Gerente | 200 | Cria ou substitui a configuração completa |
+| GET `/financeiro/acesso` | Gerente | 200 | Objeto com o campo url |
 
-## **Códigos de Resposta HTTP**
+## Sessão e usuários · RF012
 
-* 200 OK: Sucesso em requisições GET e PATCH que retornam dados.
-* 201 Created: Sucesso na criação de um novo recurso (ex.: cadastro de clientes ou registro de pedidos).
-* 400 Bad Request: Erro de validação de dados, campos obrigatórios ausentes ou parâmetros incorretos.
-* 404 Not Found: Recurso solicitado não encontrado na base de dados (ex.: ID de pedido ou de cliente inexistente).
-* 409 Conflict: Violação de regra de negócio ou integridade (ex.: cancelar pedido que não está pendente, cadastrar cliente repetido ou excluir cliente com pedidos vinculados).
-* 500 Internal Server Error: Erro inesperado no servidor ao processar a requisição.
-* Formato das respostas de erro: {"error": "CODIGO", "message": "texto explicativo"}
-* Códigos do campo error: VALIDATION_ERROR, NOT_FOUND, BUSINESS_RULE_VIOLATION, DUPLICATE_CLIENT, INTERNAL_SERVER_ERROR
-* 204 No Content: Sucesso em requisições sem corpo de resposta (ex.: exclusão de cliente ou logout)
+O login recebe `login` e `senha` e devolve `id`, `nome`, `login`, `perfis`, `perfil` e `token`. A sessão dura até oito horas e expira após 30 minutos de inatividade. Três tentativas consecutivas inválidas geram bloqueio de dois minutos.
 
+O cadastro recebe `nome` de até 120 caracteres, `login` de 3 a 60 caracteres (letras de a a z, números, ponto, hífen ou sublinhado), `senha` com pelo menos 8 caracteres e até 72 bytes UTF-8, e `perfil` GERENTE ou FUNCIONARIO. O login é armazenado em minúsculas.
 
-**ROTAS :**
+## Clientes · RF001 e RF002
 
-### **1\. Cadastrar Cliente**
+Todos os campos deste exemplo são obrigatórios no cadastro.
 
-* **Requisito:** RF001  
-* **Caminho:** /clientes/cadastro  
-* **Método:** POST  
-* **Status HTTP de Sucesso:** 201 Created
-
-**Body de Entrada:**
-
-{  
-  "nome": "Maria da Silva",  
-   "telefones": ["(85) 99999-1111", "(85) 98888-2222"],
-   "bairro": "Centro",
-   "rua": "Rua das Flores",
-   "numCasa": "120",
-  "cep": "60000-000"
-}
-
-**Resposta:**
-
-{  
-  "id": 1,  
-  "nome": "Maria da Silva",  
-  "telefones": ["(85) 99999-1111", "(85) 98888-2222"],
-  "bairro": "Centro",
-  "rua": "Rua das Flores",
-  "numCasa": "120",
-  "cep": "60000-000"
-}
-
-**Nota: Todos os campos (nome, telefones, bairro, rua, numCasa e cep) são obrigatórios. O primeiro telefone é o principal. A API preserva a ordem dos demais e rejeita repetições. Cada telefone deve seguir o formato `(XX) XXXX-XXXX` ou `(XX) XXXXX-XXXX` e o CEP o formato `XXXXX-XXX`; caso contrário, a API retornará status 400 Bad Request (ou 409 Conflict caso já exista cliente cadastrado com o mesmo nome e telefone).**
-
-### **2\. Buscar Clientes**
-
-* **Requisito:** RF002  
-* **Caminho:** /clientes/busca  
-* **Método:** GET  
-* **Parâmetros de Query:** busca (opcional \- busca por nome ou qualquer telefone com ou sem máscara)  
-* **Status HTTP de Sucesso:** 200 OK
-
-**Exemplo de Chamada:** /clientes/busca?busca=maria
-
-**Resposta:**
-
-\[  
-  {  
-    "id": 1,  
-    "nome": "Maria da Silva",  
-    "telefones": ["(85) 99999-1111"] 
-  }  
-\]
-
-### **3\. Registrar Pedido**
-
-* **Requisito:** RF003, RF005  
-* **Caminho:** /pedidos/cadastro  
-* **Método:** POST  
-* **Status HTTP de Sucesso:** 201 Created
-
-Cada item também pode receber `andar` (40 caracteres), `cobertura` (100), `decoracao` (1000) e `restricoes` (1000). Os quatro campos são textos opcionais. A resposta do cadastro e o detalhe do pedido incluem esses campos. Valores acima do limite geram HTTP 400.
-
-**Nota: Se formaEntrega for "RETIRADA", os campos entregaBairro,entregaRua e entregaNumCasa não são obrigatórios.**
-
-**Nota: dataPrevista não pode ser anterior a data atual .**
-
-**Nota: em cada item, quantidade deve ser maior que 0 ( assumindo 1 se não for informado ) ; peso, quando informado , deve ser maior que zero**
-
-**Body de Entrada:**
-
-{  
-  "idCliente": 1,  
-  "nomeGerente":"Gabriela",
-  "dataPrevista":"2026-09-25T15:00:00",
-  "formaEntrega":"ENTREGA",
-  "entregaBairro":"Centro",
-  "entregaRua":"Rua das Flores",
-  "entregaNumCasa":"120",
-  "entregaCep":"60000-000",
-  "itens": [
-    {
-     "idProduto": 10,
-    "quantidade": 1,
-    "tipoMassa": "Chocolate",
-    "tema": "Aniversário",
-    "peso": 2.5,
-    "tipoRecheio": "Brigadeiro"
-    }
-  ]
-}
-
-**Resposta:**
-
+```json
 {
-  "id": 100,
+  "nome": "Cliente de teste",
+  "telefones": ["(88) 98888-0001", "(88) 3222-1234"],
+  "rua": "Rua A",
+  "numCasa": "12",
+  "bairro": "Centro",
+  "cep": "63540-000"
+}
+```
+
+Nome e rua aceitam até 120 caracteres, número até 10 e bairro até 80. Use CEP no formato `00000-000`. O primeiro telefone é o principal. Os demais preservam a ordem, sem repetição. Informe DDD e oito ou nove dígitos com a máscara do exemplo.
+
+A consulta sem termo ou com termo em branco lista os clientes. Para filtrar, envie ao menos três caracteres. A pesquisa considera o nome e os telefones principal e adicionais, inclusive trechos com pelo menos três dígitos. Aceita números com ou sem máscara e DDI brasileiro. Codifique o sinal de mais como `%2B` na URL. Por exemplo, `/clientes/busca?busca=%2B558832221234`.
+
+## Pedidos · RF003 a RF005, RF007 e RF009
+
+### Cadastro
+
+Use IDs existentes e uma data futura. A API define `id`, `dataPedido`, `atualizadoEm` e o status inicial PENDENTE.
+
+```json
+{
   "idCliente": 1,
-  "nomeGerente": "Gabriela",
-  "dataPedido": "2026-09-20",
-  "dataPrevista": "2026-09-25T15:00:00",
-  "statusPedido": "PENDENTE",
+  "nomeGerente": "Responsável de teste",
+  "dataPrevista": "2027-08-14T15:30:00",
   "formaEntrega": "ENTREGA",
+  "entregaRua": "Rua A",
+  "entregaNumCasa": "12",
   "entregaBairro": "Centro",
-  "entregaRua": "Rua das Flores",
-  "entregaNumCasa": "120",
-  "entregaCep": "60000-000",
+  "entregaCep": "63540-000",
+  "desconto": 5.50,
   "itens": [
-    {
-      "idProduto": 10,
-      "quantidade": 1,
-      "tipoMassa": "Chocolate",
-      "tema": "Aniversário",
-      "peso": 2.5,
-      "tipoRecheio": "Brigadeiro"
-    }
+    {"idProduto": 1, "quantidade": 1, "peso": 1.5, "tema": "Flores", "restricoes": "Sem leite"}
   ]
 }
+```
 
-### **4\. Consultar Pedidos**
+- Informe `idCliente`, `nomeGerente` de até 120 caracteres, `dataPrevista`, `formaEntrega` e ao menos um item. ENTREGA exige os quatro campos de endereço, com os limites do cadastro de cliente. RETIRADA limpa esses campos.
+- O desconto é opcional, começa em zero e aceita até 99999999,99 com até duas casas decimais.
+- Cada item exige `idProduto`. A quantidade deve ser positiva e assume 1 se omitida. O peso opcional em kg deve ser positivo e menor que 1000, com até três casas decimais.
+- Os limites em caracteres são 60 para `tipoMassa` e `tipoRecheio`, 80 para `tema`, 40 para `andar`, 100 para `cobertura` e 1000 para `decoracao` e `restricoes`.
 
-* **Requisito:** RF003, RF007  
-* **Caminho:** /pedidos/consulta  
-* **Método:** GET  
-* **Parâmetros de Query:** status (opcional)  
-* **Status HTTP de Sucesso:** 200 OK
+### Consulta
 
-**Exemplo de Chamada:** /pedidos/consulta?status=PENDENTE
+`GET /pedidos/consulta?inicio=2027-08-01&fim=2027-08-31&status=PENDENTE`
 
-**Resposta:**
+Os filtros são independentes e cumulativos. O período considera `dataPrevista` e inclui os dois dias inteiros. Apenas `inicio` ou apenas `fim` também são aceitos. Data inválida, início posterior ao fim ou status desconhecido geram 400. A lista vem ordenada por horário previsto e ID. Sem resultados, retorna `[]`.
 
-\[  
-  {  
-    "id": 100,  
-    "nomeCliente": "Maria da Silva",  
-    "dataPrevista": "2026-09-25T15:00:00",  
-    "formaEntrega": "ENTREGA",  
-    "statusPedido": "PENDENTE"  
-  }  
-\]
+Cada resumo contém `id`, `idCliente`, `nomeCliente`, `nomeGerente`, `dataPedido`, `dataPrevista`, `statusPedido` e `formaEntrega`. Consulte o ID para obter os itens, o desconto e o endereço.
 
-### **5\. Atualizar Pedido**
+### Edição e cancelamento
 
-* **Requisito:** RF004, RF005, RF007, RF009  
-* **Caminho:** /pedidos/{id}  
-* **Método:** PATCH  
-* **Parâmetro de Rota:** id 
-* **Status HTTP de Sucesso:** 200 OK
+Envie apenas os campos a alterar. Campos omitidos ou nulos preservam o valor existente. O corpo deve conter ao menos um campo editável. Além dos campos do cadastro, o PATCH aceita `statusPedido`. Para mudar para retirada basta enviar `{"formaEntrega":"RETIRADA"}`. Para trocar os itens, envie a lista completa. Uma lista vazia ou com itens inválidos cancela toda a alteração. O mesmo vale para cliente ou produto inexistente.
 
-**Valores possíveis para statusPedido: PENDENTE, CONFIRMADO, EM_PRODUCAO, PRONTO, ENTREGUE, ATENDIDO, CANCELADO**
-O pedido pode avançar de `PENDENTE` para `CONFIRMADO`, `EM_PRODUCAO`, `PRONTO` e `ENTREGUE`. Etapas intermediárias podem ser puladas. O estado `ATENDIDO` também encerra um pedido em aberto. A API recusa retrocessos e mudanças de estado após `ATENDIDO`, `ENTREGUE` ou `CANCELADO` com HTTP 409. Somente a gerente pode cancelar e apenas a partir de `PENDENTE`.
+A sequência de produção é PENDENTE, CONFIRMADO, EM_PRODUCAO e PRONTO. O pedido não pode voltar a uma etapa anterior. ENTREGUE, ATENDIDO e CANCELADO encerram o fluxo de status. Somente gerente pode cancelar um pedido PENDENTE com `{"statusPedido":"CANCELADO"}`. A confirmação vincula o gerente autenticado quando falta um responsável. Para ATENDIDO, o nome do responsável preenchido também é suficiente.
 
-Se o pedido ainda estiver sem responsável, a API usa o vínculo da gerente autenticada. Para `ATENDIDO`, o nome do responsável já preenchido também é suficiente. Um status desconhecido gera 400 na atualização e no filtro da consulta.
+## Agenda e lembretes · RF006 e RF008
 
-**Body de Entrada:**
+A agenda exige `data` e exclui pedidos encerrados. Retorna os pedidos em ordem de horário.
 
-{  
-  "statusPedido": "ATENDIDO"  
-}
-
-**Resposta:**
-
-{  
-  "id": 100,  
-  "statusPedido": "ATENDIDO",  
-  "atualizadoEm": "2026-09-20T15:10:00"  
-}
-
-### **6\. Consultar Agenda**
-
-* **Requisito:** RF006  
-* **Caminho:** /agenda  
-* **Método:** GET  
-* **Parâmetro de Query:** data (obrigatório)  
-* **Status HTTP de Sucesso:** 200 OK
-
-**Exemplo de Chamada:** /agenda?data=2026-09-25
-
-**Resposta:**
-
-{  
-  "data": "2026-09-25",  
-  "pedidos": [  
-    {  
-      "id": 100,  
-      "nomeCliente": "Maria da Silva",  
-      "formaEntrega": "ENTREGA",  
-      "statusPedido": "PENDENTE"  
-    }  
-  ]  
-}
-
-### **7\. Pedidos Próximos do Prazo**
-
-* **Requisito:** RF008  
-* **Caminho:** /lembretes/pedidos-proximos  
-* **Método:** GET  
-* **Parâmetro de Query:** dias (obrigatório)  
-* **Status HTTP de Sucesso:** 200 OK
-
-**Exemplo de Chamada:** /lembretes/pedidos-proximos?dias=2
-
-**Resposta:**
-
-[  
-  {  
-    "id": 100,  
-    "nomeCliente": "Maria da Silva",  
-    "dataPrevista": "2026-09-25T15:00:00",  
-    "diasRestantes": 1  
-  }  
-]
-
-### **8\. Acesso á planilha financeira**
-
-* **Requisito:** RF010  
-* **Caminho:** /financeiro/acesso 
-* **Método:** GET    
-* **Status HTTP de Sucesso:** 200 OK
-  
-**Nota: os dados financeiros ficam numa planilha externa (Google Sheets), não
-no banco — por isso esta rota só devolve o link de acesso, sem gerenciar
-lançamentos.**
-
-**Resposta:**
-{"url":"https://docs.google.com/spreadsheets/d/ID_DA_PLANILHA/edit"}
-
-A URL acima é ilustrativa. A rota lê o campo `url_planilha_financeira` da configuração 1. A ausência da configuração ou do link produz o erro abaixo.
-Status HTTP: 404   Not Found
+```json
 {
-"error":"PLANILHA_INDISPONIVEL",
-"message":"Não foi possível acessar a planilha financeira."
-}
-
-
-### **9\. Listar Produtos**
-
-* **Requisito:** RF003
-* **Caminho:** /listar/produtos  
-* **Método:** GET 
-* **Status HTTP de Sucesso:** 200 ok
-  
-**Resposta:**
-[
-{  
-  "id": 10,  
-  "nome": "Bolo de Chocolate",
-  "preco": 80.00
-}
-,
-{
- "id":11,
- "nome": "Bolo de Baunilha",
- "preco":70.00
-}
-]
-### **10\.Consultar Pedido por ID**
-
-* **Requisito:** RF003,RF007  
-* **Caminho:** /pedidos/{id}  
-* **Método:** Get  
-* **Parâmetro de Rota:** id 
-* **Status HTTP de Sucesso:** 200 OK e 404 se o pedido não existir
-  
-**Nota: diferente da rota 4 ( que lista vários pedidos resumidos ) , esta retorna um único pedido com todos os detalhes, incluindo os itens .**
-  
-  **Resposta:**
-
-  {
-  "id": 100,
-  "idCliente": 1,
-  "nomeGerente": "Gabriela",
-  "dataPedido": "2026-09-20",
-  "dataPrevista": "2026-09-25T15:00:00",
-  "statusPedido": "PENDENTE",
-  "formaEntrega": "ENTREGA",
-  "entregaBairro": "Centro",
-  "entregaRua": "Rua das Flores",
-  "entregaNumCasa": "120",
-  "entregaCep": "60000-000",
-  "itens": [
-    {
-      "idProduto": 10,
-      "quantidade": 1,
-      "tipoMassa": "Chocolate",
-      "tema": "Aniversário",
-      "peso": 2.5,
-      "tipoRecheio": "Brigadeiro"
-    }
+  "data": "2027-08-14",
+  "pedidos": [
+    {"id": 12, "nomeCliente": "Cliente de teste", "dataPrevista": "2027-08-14T15:30:00",
+     "formaEntrega": "ENTREGA", "statusPedido": "PENDENTE"}
   ]
 }
+```
 
-### **11\.Verificar entrega**
+Os lembretes exigem `dias` entre 0 e 365 e consideram o intervalo entre agora e o mesmo horário após a quantidade de dias informada, incluindo o limite. Cada item contém `id`, `nomeCliente`, `dataPrevista` e `diasRestantes` em dias de calendário.
 
-* **Requisito:** RF005 
-* **Caminho:**/verificar/entrega 
-* **Método:**POST
-* **Status HTTP de Sucesso:** 200 ok 
+## Configuração, entrega e financeiro · RN003, RN005, RF010 e RF011
 
-**Body de Entrada:**
+A gerência pode usar o Swagger para configurar a loja após aplicar os scripts do Backend 1 até `09-backend1.sql`. Consulte a configuração atual antes de usar PUT. **O PUT substitui a configuração inteira, inclusive os campos opcionais.** O exemplo abaixo usa dados fictícios, deixa a planilha desativada e utiliza a lista de bairros.
 
-{  
-  "cep": "60000-000",
-  "bairro": "Centro",
-  "rua": "Rua das Flores",
-  "numCasa": "120"
-}
-
-  **Resposta:**
-
+```json
 {
-  "disponivel": true,
-  "mensagem": "Endereço dentro da área de cobertura para entrega."
+  "enderecoLoja": "Rua de teste, 100",
+  "latitude": null,
+  "longitude": null,
+  "raioEntregaKm": 5,
+  "antecedenciaMinimaHoras": 24,
+  "urlPlanilhaFinanceira": null
 }
+```
 
-**Nota: Todos os campos do corpo de entrada (cep, bairro, rua e numCasa) são obrigatórios para que o sistema consiga calcular corretamente a rota e a viabilidade da entrega. Se algum campo obrigatório estiver em branco ou ausente, a API retornará o status 400 Bad Request.**
+- **Prazo.** Informe horas inteiras a partir de zero. Sem configuração, o prazo é zero. O prazo vale para itens com peso ou personalização e para produtos indicados em `APP_PRODUTOS_ANTECEDENCIA` por IDs separados por vírgula. O servidor confere o prazo no cadastro, na confirmação, ao avançar diretamente de pendente para produção ou pronto, ao mudar a previsão e ao substituir itens. O instante exato do limite é aceito.
+- **Endereço.** Informe o endereço da loja em até 300 caracteres e um raio de 0,001 a 99999,999 km com até três casas decimais. Sem coordenadas da loja, a regra provisória aceita Centro, Planalto, Fátima I e São Vicente, ignorando acentos e caixa. Nesse modo o raio em km não é usado.
+- **Distância.** Para habilitar o raio, configure `APP_GEOCODING_KEY` no ambiente do backend com uma chave da Google Geocoding API e reinicie o serviço. Grave latitude e longitude da loja juntas, com até seis casas decimais, nos intervalos de −90 a 90 e −180 a 180. O backend envia rua, número, bairro, CEP e país ao Google. Confirme autorização de uso dos endereços antes de ativar. A distância em linha reta inclui o limite do raio. Se faltar a chave ou o provedor falhar, a API responde 503. Se a localização for ambígua ou imprecisa, responde 422. Não há liberação automática nessas situações.
+- **Prévia.** Envie `{"rua":"Rua A","numCasa":"12","bairro":"Centro","cep":"63540-000"}` a `POST /verificar/entrega`. A resposta contém `disponivel` booleano e `mensagem`. Fora da área, a prévia retorna 200 com `false`, e o cadastro ou edição com ENTREGA retorna 409. Ofereça RETIRADA. A verificação ocorre no servidor mesmo se a prévia não for chamada.
+- **Financeiro.** Preencha `urlPlanilhaFinanceira` com a URL HTTPS real, de até 2048 caracteres. O GET financeiro devolve `{"url":"…"}` ou 404 com `PLANILHA_INDISPONIVEL` se faltar o link. A API apenas fornece o link. Ela não cria a planilha nem concede acesso ao arquivo.
 
-### **12\.Cadastrar usuário**
+## Erros
 
-- **Requisito:**suporte ao RF012
-- **Caminho:**/usuarios/cadastro 
-- **Método:**POST
-- **Status HTTP de Sucesso:** 201 Created 
+O corpo JSON usa os campos `error` e `message`. Por exemplo, `{"error":"VALIDATION_ERROR","message":"Data inválida. Use o formato AAAA-MM-DD."}`.
 
-**Body de Entrada:**
-
-{  
-  "nome": "string",
-  "login": "string",
-  "senha": "string",
-  "perfil": "GERENTE"
-}
-
-  **Resposta:**
-
-{
-  "id": 1,
-  "nome": "string",
-  "login": "string",
-  "perfis": [
-    "GERENTE"
-  ],
-  "ativo": true
-}
-
-**Nota:cadastro de usuário com perfil GERENTE ou FUNCIONARIO,suporte ao RF012. Todos os campos obrigatórios devem ser preenchidos corretamente; caso contrário, a API retornará status 400 Bad Request ou conflito de cadastro.**
-
----
-
-### **13\.Autenticar usuário (Login)**
-
-- **Requisito:** RF012 e RN006
-- **Caminho:**/auth/login 
-- **Método:**POST
-- **Status HTTP de Sucesso:** 200 OK 
-
-**Body de Entrada:**
-
-{  
-  "login": "string",
-  "senha": "string"
-}
-
-  **Resposta:**
-
-{
-  "id": 1,
-  "nome": "string",
-  "login": "string",
-  "perfis": [
-    "GERENTE"
-  ],
-  "perfil": "GERENTE",
-  "token": "string"
-}
-
-**Nota:Autentica o usuário e retorna os campos id, nome, login, perfis, perfil e token utilizados pelo front-end. Em caso de credenciais incorretas, a API retorna status 401 Unauthorized (via SecurityException no GlobalExceptionHandler); após 3 tentativas consecutivas malsucedidas (RN006), o acesso é bloqueado temporariamente.**
-
----
-
-### **14\.Encerrar sessão (Logout)**
-
-- **Requisito:** RF012
-- **Caminho:**/auth/logout 
-- **Método:**POST
-- **Status HTTP de Sucesso:** 204 No Content 
-
-**Body de Entrada:**
-
-{}
-
-  **Resposta:**
-
-Sem corpo de resposta (204 No Content).
-
-**Nota: Recebe o cabeçalho Authorization (ex.: Bearer <token>) e revoga a sessão ativa do token informado. Caso a requisição não possua sessão ou token válido, a API retornará status 401 Unauthorized.**
-
----
-
-### **15\. Consultar Cliente por ID**
-
-- **Requisito:** RF002  
-- **Caminho:** /clientes/{id}  
-- **Método:** GET  
-- **Parâmetro de Rota:** id (obrigatório, inteiro > 0)  
-- **Status HTTP de Sucesso:** 200 OK
-
-**Nota: diferente da rota 2 (que lista clientes resumidos sem endereço), esta retorna todos os detalhes de um único cliente cadastrado, incluindo o endereço completo.**
-
-**Resposta:**
-
-{  
-  "id": 1,  
-  "nome": "Maria da Silva",  
-  "telefones": ["(85) 99999-1111"],
-  "bairro": "Centro",
-  "rua": "Rua das Flores",
-  "numCasa": "120",
-  "cep": "60000-000"
-}
-
-**Possíveis erros:**
-- **400 Bad Request:** ID inválido (`<= 0`).
-- **404 Not Found:** Cliente não encontrado na base de dados.
-
----
-
-### **16\. Excluir Cliente**
-
-- **Requisito:** RF001, RF002  
-- **Caminho:** /clientes/{id}  
-- **Método:** DELETE  
-- **Parâmetro de Rota:** id (obrigatório, inteiro > 0)  
-- **Status HTTP de Sucesso:** 204 No Content
-
-**Resposta:**
-
-Sem corpo de resposta (204 No Content).
-
-**Nota: realiza a exclusão física do cliente no banco de dados. Caso o cliente já possua pedidos vinculados, a exclusão é bloqueada por integridade referencial e a API retorna status 409 Conflict.**
-
-**Possíveis erros:**
-- **400 Bad Request:** ID inválido (`<= 0`).
-- **404 Not Found:** Cliente não encontrado na base de dados.
-- **409 Conflict:** Não é possível excluir o cliente pois existem pedidos vinculados a ele.
+| HTTP | Significado |
+|---|---|
+| 400 | Dados, parâmetros, tipo ou formato inválidos |
+| 401 | Credenciais recusadas, sessão ausente, expirada ou revogada |
+| 403 | Perfil sem permissão |
+| 404 | Registro inexistente ou configuração indisponível |
+| 409 | Duplicidade, vínculo ou conflito com uma regra do pedido |
+| 422 | Endereço sem localização precisa |
+| 503 | Serviço de localização indisponível |
+| 500 | Erro interno inesperado |

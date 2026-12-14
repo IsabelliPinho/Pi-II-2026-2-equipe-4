@@ -16,6 +16,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import com.gabicake.api.repository.ConfiguracaoLojaRepository;
+import com.gabicake.api.entity.ConfiguracaoLojaEntity;
+import com.gabicake.api.service.Geocodificador;
+import com.gabicake.api.service.RegrasPedido;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +51,9 @@ class PedidoServiceTest {
     private ClienteRepository clientes;
     private ProdutoRepository produtos;
     private PedidoService service;
+    private final ConfiguracaoLojaRepository lojas = mock(ConfiguracaoLojaRepository.class);
+    private final Geocodificador geo = mock(Geocodificador.class);
+    private final RegrasPedido regras = new RegrasPedido(lojas, geo, Set.of(5));
 
     @BeforeEach
     void preparar() {
@@ -61,7 +69,7 @@ class PedidoServiceTest {
             return entidade;
         });
 
-        service = new PedidoService(pedidos, clientes, produtos);
+        service = new PedidoService(pedidos, clientes, produtos, regras);
     }
 
     // ---------- confirmação: ck_pedido_gerente ----------
@@ -323,22 +331,31 @@ class PedidoServiceTest {
         assertNotNull(service.listarPedidosProximos(2));
     }
 
+    private VerificacaoEntregaDTO endereco() {
+        var dto = new VerificacaoEntregaDTO();
+        dto.setBairro("Centro");
+        dto.setRua("Rua A");
+        dto.setCep("63540-000");
+        dto.setNumCasa("1");
+        return dto;
+    }
+
     @Test
     void bairroFatimaIEAtendidoMesmoComEspacosECaixaDiferente() {
-        VerificacaoEntregaDTO endereco = new VerificacaoEntregaDTO();
+        VerificacaoEntregaDTO endereco = endereco();
         endereco.setBairro("  fátima i ");
 
-        assertEquals(true, service.verificarRaioEntrega(endereco).get("disponivel"));
+        assertEquals(true, service.verificarRaioEntrega(endereco).disponivel());
     }
 
     @Test
     void bairroForaDoRaioENullNaoEstouram() {
-        VerificacaoEntregaDTO longe = new VerificacaoEntregaDTO();
+        VerificacaoEntregaDTO longe = endereco();
         longe.setBairro("Bairro Distante");
 
-        assertEquals(false, service.verificarRaioEntrega(longe).get("disponivel"));
-        assertEquals(false, service.verificarRaioEntrega(new VerificacaoEntregaDTO()).get("disponivel"));
-        assertEquals(false, service.verificarRaioEntrega(null).get("disponivel"));
+        assertEquals(false, service.verificarRaioEntrega(longe).disponivel());
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.verificarRaioEntrega(new VerificacaoEntregaDTO()));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.verificarRaioEntrega(null));
     }
 
     @Test
@@ -367,6 +384,87 @@ class PedidoServiceTest {
         assertEquals("Flores", salvo.getDecoracao());
         item.setRestricoes("x".repeat(1001));
         assertStatus(HttpStatus.BAD_REQUEST, () -> service.registrar(pedido));
+    }
+
+    @Test
+    void protegeCadastroEEdicaoMesmoSemChamarAPrevia() {
+        var p = pedidoNovo();
+        p.setFormaEntrega("ENTREGA");
+        p.setEntregaRua("Rua A");
+        p.setEntregaNumCasa("1");
+        p.setEntregaCep("63540-000");
+        p.setEntregaBairro("Distante");
+        assertStatus(HttpStatus.CONFLICT, () -> service.registrar(p));
+        pedidoExistente(40, "PENDENTE", "ENTREGA", "Gerente");
+        var mudanca = new Pedido();
+        mudanca.setEntregaBairro("Distante");
+        assertStatus(HttpStatus.CONFLICT, () -> service.atualizar(40L, mudanca));
+        verify(pedidos, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void raioEmKmPrevaleceSobreBairroQuandoLojaTemCoordenadas() {
+        var loja = new ConfiguracaoLojaEntity();
+        loja.setLatitude(BigDecimal.ZERO);
+        loja.setLongitude(BigDecimal.ZERO);
+        loja.setRaioEntregaKm(BigDecimal.ONE);
+        when(lojas.buscarConfiguracao()).thenReturn(Optional.of(loja));
+        when(geo.localizar("Rua A", "1", "Centro", "63540-000"))
+                .thenReturn(new Geocodificador.Ponto(0, 0.008), new Geocodificador.Ponto(0, 0.010));
+        assertEquals(true, service.verificarRaioEntrega(endereco()).disponivel());
+        assertEquals(false, service.verificarRaioEntrega(endereco()).disponivel());
+    }
+
+    @Test
+    void validaAntecedenciaNoCadastroReagendamentoEConfirmacao() {
+        var loja = new ConfiguracaoLojaEntity();
+        loja.setAntecedenciaMinimaHoras(72);
+        when(lojas.buscarConfiguracao()).thenReturn(Optional.of(loja));
+        var p = pedidoNovo();
+        assertNotNull(service.registrar(p));
+        p.getItens().getFirst().setTema("Festa");
+        assertStatus(HttpStatus.CONFLICT, () -> service.registrar(p));
+        var existente = pedidoExistente(41, "PENDENTE", "RETIRADA", "Gerente");
+        var item = new com.gabicake.api.entity.ItemPedidoEntity();
+        item.setProduto(produtos.findById(2).orElseThrow());
+        item.setTema("Festa");
+        existente.setItens(List.of(item));
+        LocalDateTime base = LocalDateTime.now();
+        existente.setDataPrevista(base.plusHours(72));
+        regras.validarPrazo(existente, base);
+        assertStatus(HttpStatus.CONFLICT, () -> regras.validarPrazo(existente, base.plusSeconds(1)));
+        var alteracao = new Pedido();
+        alteracao.setDataPrevista(base.plusHours(1));
+        assertStatus(HttpStatus.CONFLICT, () -> service.atualizar(41L, alteracao));
+        existente.setDataPrevista(base.plusHours(1));
+        assertStatus(HttpStatus.CONFLICT, () -> service.atualizar(41L, alteracao("CONFIRMADO"), 3));
+    }
+
+    @Test
+    void produtoComPrazoMesmoSemPersonalizacao() {
+        var loja = new ConfiguracaoLojaEntity();
+        loja.setAntecedenciaMinimaHoras(120);
+        when(lojas.buscarConfiguracao()).thenReturn(Optional.of(loja));
+        var p = pedidoNovo();
+        ProdutoEntity produto = mock(ProdutoEntity.class);
+        when(produto.getId()).thenReturn(5);
+        when(produtos.findById(5)).thenReturn(Optional.of(produto));
+        p.getItens().getFirst().setIdProduto(5L);
+        assertStatus(HttpStatus.CONFLICT, () -> service.registrar(p));
+    }
+
+    @Test
+    void patchVazioItemInvalidoEPeriodoInvalidoDao400() {
+        pedidoExistente(42, "PENDENTE", "RETIRADA", "Gerente");
+        var alteracao = new Pedido();
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.atualizar(42L, alteracao));
+        alteracao.setItens(List.of());
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.atualizar(42L, alteracao));
+        alteracao.setItens(java.util.Collections.singletonList(null));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.atualizar(42L, alteracao));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.consultarPedidosResumidos(null, "2026-02-29", null));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.consultarPedidosResumidos(null, "2027-01-01", "2026-12-31"));
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.consultarAgenda("+999999999-12-31"));
     }
 
     // ---------- apoio ----------

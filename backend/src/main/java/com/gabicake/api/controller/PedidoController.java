@@ -20,11 +20,13 @@ import com.gabicake.api.security.AuthInterceptor;
 import com.gabicake.api.security.UsuarioAutenticado;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+
 import org.springframework.web.bind.annotation.*;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.util.List;
-import java.util.Map;
+
 
 @RestController
 
@@ -36,10 +38,15 @@ public class PedidoController {
         this.service = service;
     }
 
-    // GET /pedidos/consulta?status=PENDENTE
+    @Operation(summary = "Consultar pedidos por status e período de entrega ou retirada",
+            description = "Os filtros são opcionais e cumulativos. Os dois dias estão incluídos. "
+                    + "Ordenação por dataPrevista e id.")
     @GetMapping("/pedidos/consulta")
-    public List<PedidoConsultaResponseDTO> buscar(@RequestParam(required = false) String status) {
-        return service.consultarPedidosResumidos(status);
+    public List<PedidoConsultaResponseDTO> buscar(
+            @Parameter(example = "PENDENTE") @RequestParam(required = false) String status,
+            @Parameter(example = "2027-08-01") @RequestParam(required = false) String inicio,
+            @Parameter(example = "2027-08-31") @RequestParam(required = false) String fim) {
+        return service.consultarPedidosResumidos(status, inicio, fim);
     }
 
     // GET /pedidos/{id}
@@ -48,14 +55,18 @@ public class PedidoController {
         return service.buscarUm(id);
     }
 
-    // POST /pedidos/cadastro
+    @Operation(summary = "Cadastrar pedido pendente",
+            description = "Informe idCliente, nomeGerente, dataPrevista, formaEntrega e itens. "
+                    + "ENTREGA exige os quatro campos de endereço. Valida a antecedência e a área da loja.")
     @PostMapping("/pedidos/cadastro")
     @ResponseStatus(HttpStatus.CREATED)
     public Pedido registrar(@RequestBody Pedido pedido) {
         return service.registrar(pedido);
     }
 
-    // PATCH /pedidos/{id}
+    @Operation(summary = "Atualizar os campos informados do pedido",
+            description = "itens substitui a lista inteira. RETIRADA remove o endereço. "
+                    + "Só o gerente cancela pedidos pendentes. A confirmação exige responsável e prazo válido.")
     @PatchMapping("/pedidos/{id}")
     public PedidoAtualizacaoResponseDTO atualizar(@PathVariable Long id, @RequestBody Pedido alteracoes,
                                                   HttpServletRequest request) {
@@ -76,24 +87,21 @@ public class PedidoController {
         );
     }
 
-    // GET /agenda
+    @Operation(summary = "Consultar a agenda do dia (AAAA-MM-DD) com horários e sem pedidos encerrados")
     @GetMapping("/agenda")  
-    public ResponseEntity<Map<String, Object>> consultarAgenda(@RequestParam("data") String data) {
-        Map<String, Object> agenda = service.consultarAgenda(data);
-        return ResponseEntity.ok(agenda);
+    public PedidoService.Agenda consultarAgenda(@RequestParam("data") String data) {
+        return service.consultarAgenda(data);
     }
 
-    // GET /lembretes/pedidos/proximos
+    @Operation(summary = "Listar pedidos ativos até o limite de dias informado (0 a 365)")
     @GetMapping("/lembretes/pedidos-proximos")
-    public ResponseEntity<List<Map<String, Object>>> pedidosProximos(@RequestParam("dias") int dias) {
-        List<Map<String, Object>> lembretes = service.listarPedidosProximos(dias);
-        return ResponseEntity.ok(lembretes);
+    public List<PedidoService.Lembrete> pedidosProximos(@RequestParam("dias") int dias) {
+        return service.listarPedidosProximos(dias);
     }
 
-    // POST /pedidos/verificar/entrega
+    @Operation(summary = "Verificar a entrega por rua, numCasa, bairro e cep antes de salvar")
     @PostMapping("/verificar/entrega")
-    public ResponseEntity<Map<String, Object>> verificarEntrega(@RequestBody VerificacaoEntregaDTO endereco) {
-        Map<String, Object> resultado = service.verificarRaioEntrega(endereco);
-        return ResponseEntity.ok(resultado);
+    public PedidoService.VerificacaoEntrega verificarEntrega(@RequestBody VerificacaoEntregaDTO endereco) {
+        return service.verificarRaioEntrega(endereco);
     }
 }

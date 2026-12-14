@@ -5,13 +5,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -45,10 +42,9 @@ public class PedidoService {
     // Mesmo formato exigido pelo banco (ck_pedido_cep)
     private static final Pattern CEP = Pattern.compile("^\\d{5}-\\d{3}$");
 
-    // Implementação provisória do raio de entrega (sem espaços sobrando: "Fátima I " nunca casava)
-    private static final List<String> BAIRROS_ATENDIDOS =
-            List.of("Centro", "Planalto", "Fátima I", "São vicente");
-
+    private static final String FORA_DA_AREA =
+            "Endereço fora da área de entrega. Selecione a retirada na loja.";
+    private final RegrasPedido regras;
     private final PedidoRepository pedidoRepository;
     private final ClienteRepository clienteRepository;
     private final ProdutoRepository produtoRepository;
@@ -56,8 +52,10 @@ public class PedidoService {
     public PedidoService(
             PedidoRepository pedidoRepository,
             ClienteRepository clienteRepository,
-            ProdutoRepository produtoRepository
+            ProdutoRepository produtoRepository,
+            RegrasPedido regras
     ) {
+        this.regras = regras;
         this.pedidoRepository = pedidoRepository;
         this.clienteRepository = clienteRepository;
         this.produtoRepository = produtoRepository;
@@ -72,12 +70,19 @@ public class PedidoService {
     }
 
     public List<PedidoConsultaResponseDTO> consultarPedidosResumidos(String status) {
-        List<PedidoEntity> pedidos = (status == null || status.isBlank())
-                ? pedidoRepository.findAll(Sort.by("id"))
-                : pedidoRepository.findByStatusPedido(
-                        validarFiltro(status),
-                        Sort.by("id")
-                );
+        return consultarPedidosResumidos(status, null, null);
+    }
+
+    public List<PedidoConsultaResponseDTO> consultarPedidosResumidos(String status, String inicio, String fim) {
+        String filtro = status == null || status.isBlank() ? null : validarFiltro(status);
+        LocalDate primeiro = inicio == null ? null : data(inicio);
+        LocalDate ultimo = fim == null ? null : data(fim);
+        if (primeiro != null && ultimo != null && primeiro.isAfter(ultimo)) {
+            throw ApiException.validacao("A data de início não pode ser posterior ao fim.");
+        }
+        List<PedidoEntity> pedidos = pedidoRepository.consultarResumos(filtro,
+                primeiro == null ? null : primeiro.atStartOfDay(),
+                ultimo == null ? null : ultimo.plusDays(1).atStartOfDay());
 
         return pedidos.stream()
                 .map(p -> {
@@ -88,6 +93,7 @@ public class PedidoService {
                                     ? p.getCliente().getId().longValue()
                                     : null
                     );
+                    dto.setNomeCliente(nomeCliente(p));
                     dto.setNomeGerente(p.getNomeGerente());
                     dto.setDataPedido(p.getDataPedido());
                     dto.setDataPrevista(p.getDataPrevista());
@@ -144,64 +150,29 @@ public class PedidoService {
             );
         }
 
-        String forma = pedidoDto.getFormaEntrega().trim().toUpperCase(Locale.ROOT);
-
-        if (!FORMAS_ENTREGA.contains(forma)) {
-            throw ApiException.validacao(
-                    "formaEntrega deve ser ENTREGA ou RETIRADA."
-            );
-        }
-
-        // Texto em branco vira "não informado"; tamanho e CEP são conferidos aqui para dar 400
-        // com mensagem clara, em vez de deixar o banco recusar e a API responder 500.
-        String nomeGerente = textoOpcional(pedidoDto.getNomeGerente(), "nomeGerente", 120);
-        String entregaBairro = textoOpcional(pedidoDto.getEntregaBairro(), "entregaBairro", 80);
-        String entregaRua = textoOpcional(pedidoDto.getEntregaRua(), "entregaRua", 120);
-        String entregaNumCasa = textoOpcional(pedidoDto.getEntregaNumCasa(), "entregaNumCasa", 10);
-        String entregaCep = textoOpcional(pedidoDto.getEntregaCep(), "entregaCep", 9);
-        validarCep(entregaCep);
-
-        if ("ENTREGA".equals(forma)
-                && (entregaBairro == null
-                || entregaRua == null
-                || entregaNumCasa == null
-                || entregaCep == null)) {
-            throw ApiException.validacao(
-                    "entregaBairro, entregaRua, entregaNumCasa e entregaCep são obrigatórios quando formaEntrega for ENTREGA."
-            );
-        }
-
-        LocalDate hoje = LocalDate.now();
-
-        if (pedidoDto.getDataPrevista().toLocalDate().isBefore(hoje)) {
-            throw ApiException.validacao(
-                    "A data prevista não pode ser anterior à data atual."
-            );
-        }
-
-        validarItens(pedidoDto.getItens());
-
-        ClienteEntity cliente = clienteRepository
-                .findById(idDeCliente(pedidoDto.getIdCliente()))
-                .orElseThrow(
-                        () -> ApiException.naoEncontrado("Cliente não encontrado.")
-                );
-
+        LocalDateTime agora = LocalDateTime.now();
         PedidoEntity entity = new PedidoEntity();
-        entity.setCliente(cliente);
+        entity.setCliente(cliente(pedidoDto.getIdCliente()));
         entity.setDesconto(pedidoDto.getDesconto());
-        entity.setNomeGerente(nomeGerente);
-        // A data do pedido é sempre a do servidor: o cliente não escolhe (nem falsifica) esse dado.
-        entity.setDataPedido(hoje);
+        entity.setNomeGerente(textoOpcional(pedidoDto.getNomeGerente(), "nomeGerente", 120));
+        entity.setDataPedido(agora.toLocalDate());
         entity.setDataPrevista(pedidoDto.getDataPrevista());
         entity.setStatusPedido("PENDENTE");
-        entity.setFormaEntrega(forma);
-        entity.setEntregaBairro(entregaBairro);
-        entity.setEntregaRua(entregaRua);
-        entity.setEntregaNumCasa(entregaNumCasa);
-        entity.setEntregaCep(entregaCep);
+        entity.setItens(converterItens(pedidoDto.getItens()));
+        regras.validarPrazo(entity, agora);
+        aplicarEntrega(entity, pedidoDto);
+        return converterParaModelo(pedidoRepository.saveAndFlush(entity));
+    }
 
-        List<ItemPedidoEntity> itensEntity = pedidoDto.getItens().stream()
+    private ClienteEntity cliente(Long id) {
+        return clienteRepository.findById(idDeCliente(id))
+                .orElseThrow(() -> ApiException.naoEncontrado("Cliente não encontrado."));
+    }
+
+    private List<ItemPedidoEntity> converterItens(List<ItemPedido> itens) {
+        if (itens.isEmpty()) throw ApiException.validacao("Informe ao menos um item.");
+        validarItens(itens);
+        return itens.stream()
                 .map(dtoItem -> {
                     ProdutoEntity produto = produtoRepository
                             .findById(idDeProduto(dtoItem.getIdProduto()))
@@ -214,13 +185,12 @@ public class PedidoService {
                             );
 
                     ItemPedidoEntity itemEntity = new ItemPedidoEntity();
-                    itemEntity.setPedido(entity);
                     itemEntity.setProduto(produto);
                     itemEntity.setQuantidade(dtoItem.getQuantidade());
-                    itemEntity.setTipoMassa(dtoItem.getTipoMassa());
-                    itemEntity.setTema(dtoItem.getTema());
+                    itemEntity.setTipoMassa(textoOpcional(dtoItem.getTipoMassa(), "tipoMassa", 60));
+                    itemEntity.setTema(textoOpcional(dtoItem.getTema(), "tema", 80));
                     itemEntity.setPeso(dtoItem.getPeso());
-                    itemEntity.setTipoRecheio(dtoItem.getTipoRecheio());
+                    itemEntity.setTipoRecheio(textoOpcional(dtoItem.getTipoRecheio(), "tipoRecheio", 60));
 
                     itemEntity.setAndar(textoOpcional(dtoItem.getAndar(), "andar", 40));
                     itemEntity.setCobertura(textoOpcional(dtoItem.getCobertura(), "cobertura", 100));
@@ -229,11 +199,6 @@ public class PedidoService {
                     return itemEntity;
                 })
                 .toList();
-
-        entity.setItens(itensEntity);
-
-        PedidoEntity salvo = pedidoRepository.saveAndFlush(entity);
-        return converterParaModelo(salvo);
     }
 
     @Transactional
@@ -257,11 +222,27 @@ public class PedidoService {
                         () -> ApiException.naoEncontrado("Pedido não encontrado.")
                 );
 
+        boolean enderecoInformado = alteracoes.getFormaEntrega() != null || alteracoes.getEntregaRua() != null
+                || alteracoes.getEntregaNumCasa() != null || alteracoes.getEntregaBairro() != null
+                || alteracoes.getEntregaCep() != null;
+        if (!enderecoInformado && alteracoes.getDesconto() == null && alteracoes.getStatusPedido() == null
+                && alteracoes.getDataPrevista() == null && alteracoes.getIdCliente() == null
+                && alteracoes.getItens() == null && alteracoes.getNomeGerente() == null) {
+            throw ApiException.validacao("Informe ao menos um campo editável do pedido.");
+        }
+        if (alteracoes.getIdCliente() != null) existente.setCliente(cliente(alteracoes.getIdCliente()));
+        if (alteracoes.getNomeGerente() != null) {
+            String nome = textoOpcional(alteracoes.getNomeGerente(), "nomeGerente", 120);
+            if (nome == null) throw ApiException.validacao("Informe o nome do gerente.");
+            existente.setNomeGerente(nome);
+        }
+        if (alteracoes.getItens() != null) existente.setItens(converterItens(alteracoes.getItens()));
         if (alteracoes.getDesconto() != null) {
             validarDesconto(alteracoes.getDesconto());
             existente.setDesconto(alteracoes.getDesconto());
         }
 
+        boolean confirmando = false;
         if (alteracoes.getStatusPedido() != null) {
             String novoStatus = alteracoes.getStatusPedido().toUpperCase(Locale.ROOT);
 
@@ -278,22 +259,27 @@ public class PedidoService {
 
             exigirGerenteResponsavel(existente, novoStatus, gerenteResponsavelId);
 
+            confirmando = "PENDENTE".equals(existente.getStatusPedido())
+                    && Set.of("CONFIRMADO", "EM_PRODUCAO", "PRONTO").contains(novoStatus);
             existente.setStatusPedido(novoStatus);
         }
 
-        if (alteracoes.getDataPrevista() != null) {
-            // Só barra data no passado quando o DIA mudou: reenviar a data que o pedido já tem
-            // (ex.: editar só o desconto de um pedido atrasado) continua funcionando.
-            boolean mudouODia = !alteracoes.getDataPrevista().toLocalDate()
-                    .equals(existente.getDataPrevista().toLocalDate());
-            if (mudouODia && alteracoes.getDataPrevista().toLocalDate().isBefore(LocalDate.now())) {
-                throw ApiException.validacao(
-                        "A data prevista não pode ser anterior à data atual."
-                );
-            }
-            existente.setDataPrevista(alteracoes.getDataPrevista());
+        boolean reagendando = alteracoes.getDataPrevista() != null
+                && !alteracoes.getDataPrevista().equals(existente.getDataPrevista());
+        if (reagendando) existente.setDataPrevista(alteracoes.getDataPrevista());
+        if (reagendando || confirmando || alteracoes.getItens() != null) {
+            regras.validarPrazo(existente, LocalDateTime.now());
         }
+        if (enderecoInformado || confirmando || reagendando || alteracoes.getIdCliente() != null
+                || alteracoes.getItens() != null || alteracoes.getDesconto() != null
+                || alteracoes.getNomeGerente() != null) {
+            aplicarEntrega(existente, alteracoes);
+        }
+        existente.setAtualizadoEm(LocalDateTime.now());
+        return converterParaModelo(pedidoRepository.saveAndFlush(existente));
+    }
 
+    private void aplicarEntrega(PedidoEntity existente, Pedido alteracoes) {
         if (alteracoes.getFormaEntrega() != null) {
             String forma = alteracoes.getFormaEntrega().trim().toUpperCase(Locale.ROOT);
             if (!FORMAS_ENTREGA.contains(forma)) {
@@ -325,20 +311,15 @@ public class PedidoService {
             existente.setEntregaCep(cep);
         }
 
-        if ("ENTREGA".equalsIgnoreCase(existente.getFormaEntrega())
-                && (existente.getEntregaBairro() == null
-                || existente.getEntregaRua() == null
-                || existente.getEntregaNumCasa() == null
-                || existente.getEntregaCep() == null)) {
-            throw ApiException.validacao(
-                    "entregaBairro, entregaRua, entregaNumCasa e entregaCep são obrigatórios quando formaEntrega for ENTREGA."
-            );
+        if ("RETIRADA".equals(existente.getFormaEntrega())) {
+            existente.setEntregaBairro(null);
+            existente.setEntregaRua(null);
+            existente.setEntregaNumCasa(null);
+            existente.setEntregaCep(null);
+        } else if (!regras.atende(existente.getEntregaRua(), existente.getEntregaNumCasa(),
+                existente.getEntregaBairro(), existente.getEntregaCep())) {
+            throw ApiException.conflito(FORA_DA_AREA);
         }
-
-        existente.setAtualizadoEm(LocalDateTime.now());
-
-        PedidoEntity atualizado = pedidoRepository.saveAndFlush(existente);
-        return converterParaModelo(atualizado);
     }
 
     private void validarItens(List<ItemPedido> itens) {
@@ -375,10 +356,6 @@ public class PedidoService {
                         "peso de cada item deve ser menor que 1000 kg e ter até 3 casas decimais."
                 );
             }
-
-            textoOpcional(item.getTipoMassa(), "tipoMassa", 60);
-            textoOpcional(item.getTema(), "tema", 80);
-            textoOpcional(item.getTipoRecheio(), "tipoRecheio", 60);
         }
     }
 
@@ -542,114 +519,55 @@ public class PedidoService {
         return p;
     }
 
-    public Map<String, Object> consultarAgenda(String dataStr) {
-        LocalDate dia;
-
-        try {
-            dia = LocalDate.parse(dataStr == null ? "" : dataStr.trim());
-        } catch (DateTimeParseException e) {
-            throw ApiException.validacao("Data inválida. Use o formato AAAA-MM-DD.");
+    private static LocalDate data(String valor) {
+        if (valor != null && valor.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            try {
+                LocalDate dia = LocalDate.parse(valor);
+                if (dia.getYear() > 0) return dia;
+            } catch (DateTimeParseException ignored) {
+                // Mesma resposta para formato incorreto e dia inexistente.
+            }
         }
-
-        List<PedidoEntity> pedidos = pedidoRepository.buscarAtivosNoPeriodo(
-                dia.atStartOfDay(),
-                dia.plusDays(1).atStartOfDay()
-        );
-
-        List<Map<String, Object>> listaPedidos = pedidos.stream()
-                .map(p -> {
-                    Map<String, Object> dto = new HashMap<>();
-                    dto.put("id", p.getId());
-                    dto.put(
-                            "nomeCliente",
-                            p.getCliente() != null
-                                    ? p.getCliente().getNome()
-                                    : "Desconhecido"
-                    );
-                    dto.put("formaEntrega", p.getFormaEntrega());
-                    dto.put("statusPedido", p.getStatusPedido());
-                    return dto;
-                })
-                .collect(Collectors.toList());
-
-        Map<String, Object> resposta = new HashMap<>();
-        resposta.put("data", dataStr);
-        resposta.put("pedidos", listaPedidos);
-
-        return resposta;
+        throw ApiException.validacao("Data inválida. Use o formato AAAA-MM-DD.");
     }
 
-    public List<Map<String, Object>> listarPedidosProximos(int diasLimite) {
+    public record Agenda(LocalDate data, List<Compromisso> pedidos) {}
+    public record Compromisso(Integer id, String nomeCliente, LocalDateTime dataPrevista,
+                              String formaEntrega, String statusPedido) {}
+    public record Lembrete(Integer id, String nomeCliente, LocalDateTime dataPrevista, int diasRestantes) {}
+    public record VerificacaoEntrega(boolean disponivel, String mensagem) {}
+
+    private static String nomeCliente(PedidoEntity pedido) {
+        return pedido.getCliente() == null ? "Desconhecido" : pedido.getCliente().getNome();
+    }
+
+    public Agenda consultarAgenda(String dataStr) {
+        LocalDate dia = data(dataStr);
+        var pedidos = pedidoRepository.buscarAtivosNoPeriodo(dia.atStartOfDay(), dia.plusDays(1).atStartOfDay())
+                .stream().map(p -> new Compromisso(p.getId(), nomeCliente(p), p.getDataPrevista(),
+                        p.getFormaEntrega(), p.getStatusPedido())).toList();
+        return new Agenda(dia, pedidos);
+    }
+
+    public List<Lembrete> listarPedidosProximos(int diasLimite) {
         if (diasLimite < 0 || diasLimite > 365) {
             throw ApiException.validacao("O parâmetro dias deve estar entre 0 e 365.");
         }
-
-        LocalDate hoje = LocalDate.now();
         LocalDateTime agora = LocalDateTime.now();
-        LocalDateTime limite = agora.plusDays(diasLimite);
-
-        List<PedidoEntity> pedidos = pedidoRepository.buscarProximosDoPrazo(
-                agora,
-                limite
-        );
-
-        return pedidos.stream()
-                .filter(p -> {
-                    if (p.getDataPrevista() == null) {
-                        return false;
-                    }
-
-                    LocalDate dataPrevista = p.getDataPrevista().toLocalDate();
-
-                    return !dataPrevista.isBefore(hoje)
-                            && !dataPrevista.isAfter(limite.toLocalDate());
-                })
-                .map(p -> {
-                    LocalDate dataPrevista = p.getDataPrevista().toLocalDate();
-                    long diasRestantes = ChronoUnit.DAYS.between(
-                            hoje,
-                            dataPrevista
-                    );
-
-                    Map<String, Object> dto = new HashMap<>();
-                    dto.put("id", p.getId());
-                    dto.put(
-                            "nomeCliente",
-                            p.getCliente() != null
-                                    ? p.getCliente().getNome()
-                                    : "Desconhecido"
-                    );
-                    dto.put("dataPrevista", p.getDataPrevista().toString());
-                    dto.put("diasRestantes", (int) diasRestantes);
-
-                    return dto;
-                })
-                .collect(Collectors.toList());
+        return pedidoRepository.buscarProximosDoPrazo(agora, agora.plusDays(diasLimite)).stream()
+                .map(p -> new Lembrete(p.getId(), nomeCliente(p), p.getDataPrevista(),
+                        (int) ChronoUnit.DAYS.between(agora.toLocalDate(), p.getDataPrevista().toLocalDate())))
+                .toList();
     }
 
-    public Map<String, Object> verificarRaioEntrega(
-            VerificacaoEntregaDTO endereco
-    ) {
-        String bairro = endereco == null ? null : endereco.getBairro();
-
-        boolean dentroDoRaio = bairro != null
-                && BAIRROS_ATENDIDOS.stream().anyMatch(
-                        b -> b.equalsIgnoreCase(bairro.trim())
-                );
-
-        Map<String, Object> resposta = new HashMap<>();
-
-        if (dentroDoRaio) {
-            resposta.put("disponivel", true);
-            resposta.put("mensagem", "A entrega é possível para este endereço.");
-        } else {
-            resposta.put("disponivel", false);
-            resposta.put(
-                    "mensagem",
-                    "A distância ultrapassa o limite estabelecido. Recomenda-se a retirada na loja."
-            );
-        }
-
-        return resposta;
+    public VerificacaoEntrega verificarRaioEntrega(VerificacaoEntregaDTO endereco) {
+        if (endereco == null) throw ApiException.validacao("Informe o endereço de entrega.");
+        String cep = textoOpcional(endereco.getCep(), "cep", 9);
+        validarCep(cep);
+        boolean disponivel = regras.atende(textoOpcional(endereco.getRua(), "rua", 120),
+                textoOpcional(endereco.getNumCasa(), "numCasa", 10),
+                textoOpcional(endereco.getBairro(), "bairro", 80), cep);
+        return new VerificacaoEntrega(disponivel,
+                disponivel ? "A entrega é possível para este endereço." : FORA_DA_AREA);
     }
 }

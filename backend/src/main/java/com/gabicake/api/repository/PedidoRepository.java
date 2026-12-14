@@ -25,6 +25,17 @@ public interface PedidoRepository extends JpaRepository<PedidoEntity, Integer> {
     @EntityGraph(attributePaths = {"cliente", "itens", "itens.produto"})
     Optional<PedidoEntity> findById(Integer id);
 
+    @EntityGraph(attributePaths = "cliente")
+    @Query("""
+        select p from PedidoEntity p
+        where (:status is null or p.statusPedido = :status)
+          and (cast(:inicio as LocalDateTime) is null or p.dataPrevista >= :inicio)
+          and (cast(:fim as LocalDateTime) is null or p.dataPrevista < :fim)
+        order by p.dataPrevista, p.id
+        """)
+    List<PedidoEntity> consultarResumos(@Param("status") String status,
+            @Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim);
+
     // Agenda: inclui o início e exclui o fim do intervalo.
     @EntityGraph(attributePaths = "cliente")
     @Query("""

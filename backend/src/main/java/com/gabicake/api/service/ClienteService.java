@@ -1,8 +1,8 @@
 package com.gabicake.api.service;
 
 import java.sql.SQLException;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.regex.Pattern;
 
 import org.hibernate.JDBCException;
@@ -43,7 +43,9 @@ public class ClienteService {
             String termo = busca.trim();
 
             String nome = termo.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-            String numeros = termo.replaceAll("[() -]", "");
+            String numeros = termo.replaceAll("[().\\s-]", "");
+            if (numeros.startsWith("+55")) numeros = numeros.substring(3);
+            if (numeros.matches("55[0-9]{10,11}")) numeros = numeros.substring(2);
             String filtro = numeros.matches("[0-9]{3,}") ? "%" + numeros + "%" : null;
             clientes = repository.buscar("%" + nome + "%", filtro, ordem);
         }
@@ -107,6 +109,14 @@ public class ClienteService {
             throw ApiException.validacao(
                 "Rua, número da casa, bairro e CEP são obrigatórios."
             );
+        }
+
+        if (!clienteDto.getCep().trim().matches("[0-9]{5}-[0-9]{3}")) {
+            throw ApiException.validacao("Use o formato 00000-000 para o CEP.");
+        }
+        if (clienteDto.getNome().trim().length() > 120 || clienteDto.getRua().trim().length() > 120
+                || clienteDto.getBairro().trim().length() > 80 || clienteDto.getNumCasa().trim().length() > 10) {
+            throw ApiException.validacao("Nome e rua aceitam até 120 caracteres, bairro até 80 e número até 10.");
         }
 
         ClienteEntity entity = new ClienteEntity();
