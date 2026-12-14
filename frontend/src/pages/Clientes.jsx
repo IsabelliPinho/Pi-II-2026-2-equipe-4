@@ -1,5 +1,7 @@
+
 import { useState, useEffect } from "react";
 import "../styles/Clientes.css";
+
 import {
     buscarClientePorId,
     buscarClientes,
@@ -7,6 +9,7 @@ import {
     consultarPedidos,
     excluirCliente
 } from "../services/api";
+
 import { obterPerfil } from "../services/auth";
 import { podeExcluirCliente } from "../utils/Permissoes";
 
@@ -22,8 +25,14 @@ const FORM_VAZIO = {
 function formatarTelefone(valor) {
     const numeros = valor.replace(/\D/g, "").slice(0, 11);
 
-    if (numeros.length <= 2) return numeros.length ? `(${numeros}` : "";
-    if (numeros.length <= 6) return `(${numeros.slice(0, 2)}) ${numeros.slice(2)}`;
+    if (numeros.length <= 2) {
+        return numeros.length ? `(${numeros}` : "";
+    }
+
+    if (numeros.length <= 6) {
+        return `(${numeros.slice(0, 2)}) ${numeros.slice(2)}`;
+    }
+
     if (numeros.length <= 10) {
         return `(${numeros.slice(0, 2)}) ${numeros.slice(2, 6)}-${numeros.slice(6)}`;
     }
@@ -33,7 +42,10 @@ function formatarTelefone(valor) {
 
 function formatarCep(valor) {
     const numeros = valor.replace(/\D/g, "").slice(0, 8);
-    return numeros.length > 5 ? `${numeros.slice(0, 5)}-${numeros.slice(5)}` : numeros;
+
+    return numeros.length > 5
+        ? `${numeros.slice(0, 5)}-${numeros.slice(5)}`
+        : numeros;
 }
 
 function Clientes({
@@ -52,7 +64,8 @@ function Clientes({
     const [erro, setErro] = useState("");
     const [tentativa, setTentativa] = useState(0);
     const [contagem, setContagem] = useState(null);
-    const [modal, setModal] = useState(null); // "cadastrar" | "visualizar" | "excluir"
+
+    const [modal, setModal] = useState(null);
     const [clienteAtivo, setClienteAtivo] = useState(null);
     const [form, setForm] = useState(FORM_VAZIO);
     const [erroModal, setErroModal] = useState("");
@@ -68,7 +81,6 @@ function Clientes({
         async function carregarContagem() {
             try {
                 const pedidos = await consultarPedidos();
-
                 if (cancelado) return;
 
                 const conta = {};
@@ -82,7 +94,7 @@ function Clientes({
                 });
 
                 setContagem(conta);
-            } catch (e) {
+            } catch {
                 if (!cancelado) {
                     setContagem(null);
                 }
@@ -122,8 +134,7 @@ function Clientes({
                 if (!cancelado) {
                     setClientes([]);
                     setErro(
-                        e.message ||
-                        "Não foi possível carregar os clientes."
+                        e.message || "Não foi possível carregar os clientes."
                     );
                 }
             } finally {
@@ -145,31 +156,49 @@ function Clientes({
         setTentativa((atual) => atual + 1);
     }
 
-        function fecharModal() {
+    function abrirCadastro(evento) {
+        if (evento) {
+            evento.preventDefault();
+            evento.stopPropagation();
+        }
+
+        window.alert("Clique no botão Cadastrar recebido!");
+
+        setForm({ ...FORM_VAZIO });
+        setErroModal("");
+        setAviso("");
+        setClienteAtivo(null);
+        setModal("cadastrar");
+    }
+
+    function fecharModal() {
         if (ocupado) return;
+
         setModal(null);
         setClienteAtivo(null);
         setErroModal("");
     }
 
-    function abrirCadastro() {
-        setForm(FORM_VAZIO);
-        setErroModal("");
-        setAviso("");
-        setModal("cadastrar");
-    }
-
     function alterarForm(campo, valor) {
-        setForm((atual) => ({ ...atual, [campo]: valor }));
+        setForm((atual) => ({
+            ...atual,
+            [campo]: valor
+        }));
     }
 
     async function salvarCadastro(evento) {
         evento.preventDefault();
+
         if (ocupado) return;
 
         setErroModal("");
 
-        if (!form.nome.trim() || !form.rua.trim() || !form.numCasa.trim() || !form.bairro.trim()) {
+        if (
+            !form.nome.trim() ||
+            !form.rua.trim() ||
+            !form.numCasa.trim() ||
+            !form.bairro.trim()
+        ) {
             setErroModal("Preencha nome, endereço, número e bairro.");
             return;
         }
@@ -196,8 +225,8 @@ function Clientes({
                 cep: form.cep
             });
 
-            setOcupado(false);
             setModal(null);
+            setForm({ ...FORM_VAZIO });
             setAviso("Cliente cadastrado com sucesso.");
             tentarNovamente();
         } catch (e) {
@@ -206,6 +235,7 @@ function Clientes({
                     ? "Este cliente já está cadastrado."
                     : e.message || "Não foi possível cadastrar o cliente."
             );
+        } finally {
             setOcupado(false);
         }
     }
@@ -220,7 +250,9 @@ function Clientes({
             const completo = await buscarClientePorId(cliente.id);
             setClienteAtivo({ ...cliente, ...completo });
         } catch (e) {
-            setErroModal(e.message || "Não foi possível carregar todos os dados do cliente.");
+            setErroModal(
+                e.message || "Não foi possível carregar os dados do cliente."
+            );
         }
     }
 
@@ -240,26 +272,31 @@ function Clientes({
         try {
             await excluirCliente(clienteAtivo.id);
 
-            setOcupado(false);
             setModal(null);
             setAviso(`Cliente ${clienteAtivo.nome} excluído com sucesso.`);
             setClienteAtivo(null);
             tentarNovamente();
         } catch (e) {
-            setErroModal(e.message || "Não foi possível excluir o cliente.");
+            setErroModal(
+                e.message || "Não foi possível excluir o cliente."
+            );
+        } finally {
             setOcupado(false);
         }
     }
 
     return (
         <div className="clientes-container">
-
             <main className="clientes-main">
                 <h1>Clientes</h1>
+
                 {aviso && (
-                    <p className="clientes-aviso" role="status">{aviso}</p>
+                    <p className="clientes-aviso" role="status">
+                        {aviso}
+                    </p>
                 )}
 
+                {/* PESQUISA E CADASTRO */}
                 <div className="clientes-acoes">
                     <div className="campo-pesquisa">
                         <svg
@@ -291,7 +328,7 @@ function Clientes({
                     <button
                         className="botao-cadastrar"
                         type="button"
-                        onClick={abrirCadastro}
+                        onClick={(evento) => abrirCadastro(evento)}
                     >
                         <span>Cadastrar</span>
 
@@ -313,6 +350,7 @@ function Clientes({
                     </button>
                 </div>
 
+                {/* TABELA */}
                 <div className="tabela-clientes">
                     <div className="tabela-header">
                         <div className="coluna-numero">#</div>
@@ -416,43 +454,71 @@ function Clientes({
                                             <circle cx="12" cy="12" r="2.8" />
                                         </svg>
                                     </button>
-                        
-                        {podeExcluirCliente(obterPerfil()) && (
-                                    <button
-                                        className="botao-excluir"
-                                        type="button"
-                                        title="Excluir cliente"
-                                        aria-label={`Excluir cliente ${cliente.nome}`}
-                                        onClick={() => abrirExcluir(cliente)}
-                                    >
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="1.8"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            aria-hidden="true"
+
+                                    {podeExcluirCliente(obterPerfil()) && (
+                                        <button
+                                            className="botao-excluir"
+                                            type="button"
+                                            title="Excluir cliente"
+                                            aria-label={`Excluir cliente ${cliente.nome}`}
+                                            onClick={() => abrirExcluir(cliente)}
                                         >
-                                            <polyline points="4 7 20 7" />
-                                            <path d="M9 7V4h6v3" />
-                                            <path d="M6 7l1 14h10l1-14" />
-                                            <line x1="10" y1="11" x2="10" y2="18" />
-                                            <line x1="14" y1="11" x2="14" y2="18" />
-                                        </svg>
-                                    </button>
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.8"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <polyline points="4 7 20 7" />
+                                                <path d="M9 7V4h6v3" />
+                                                <path d="M6 7l1 14h10l1-14" />
+                                                <line x1="10" y1="11" x2="10" y2="18" />
+                                                <line x1="14" y1="11" x2="14" y2="18" />
+                                            </svg>
+                                        </button>
                                     )}
                                 </div>
                             </div>
                         ))}
                 </div>
-                        {modal && (
-                <div className="clientes-modal-fundo" onClick={fecharModal}>
+            </main>
+
+            {/* MODAL */}
+            {modal && (
+                <div
+                    className="clientes-modal-fundo"
+                    onClick={fecharModal}
+                    style={{
+                        position: "fixed",
+                        inset: 0,
+                        zIndex: 9999,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: "20px",
+                        background: "rgba(0, 0, 0, 0.45)"
+                    }}
+                >
                     <div
                         className="clientes-modal"
                         role="dialog"
                         aria-modal="true"
                         onClick={(e) => e.stopPropagation()}
+                        style={{
+                            position: "relative",
+                            zIndex: 10000,
+                            width: "min(460px, 100%)",
+                            maxHeight: "92vh",
+                            overflowY: "auto",
+                            padding: "28px",
+                            borderRadius: "12px",
+                            background: "#ffffff",
+                            color: "#5B292B",
+                            boxShadow: "0 8px 30px rgba(0, 0, 0, 0.2)"
+                        }}
                     >
                         {modal === "cadastrar" && (
                             <form onSubmit={salvarCadastro}>
@@ -462,7 +528,9 @@ function Clientes({
                                     Nome
                                     <input
                                         value={form.nome}
-                                        onChange={(e) => alterarForm("nome", e.target.value)}
+                                        onChange={(e) =>
+                                            alterarForm("nome", e.target.value)
+                                        }
                                         disabled={ocupado}
                                     />
                                 </label>
@@ -472,7 +540,12 @@ function Clientes({
                                     <input
                                         value={form.telefone}
                                         placeholder="(88) 99999-9999"
-                                        onChange={(e) => alterarForm("telefone", formatarTelefone(e.target.value))}
+                                        onChange={(e) =>
+                                            alterarForm(
+                                                "telefone",
+                                                formatarTelefone(e.target.value)
+                                            )
+                                        }
                                         disabled={ocupado}
                                     />
                                 </label>
@@ -481,7 +554,9 @@ function Clientes({
                                     Endereço
                                     <input
                                         value={form.rua}
-                                        onChange={(e) => alterarForm("rua", e.target.value)}
+                                        onChange={(e) =>
+                                            alterarForm("rua", e.target.value)
+                                        }
                                         disabled={ocupado}
                                     />
                                 </label>
@@ -491,7 +566,9 @@ function Clientes({
                                         Número
                                         <input
                                             value={form.numCasa}
-                                            onChange={(e) => alterarForm("numCasa", e.target.value)}
+                                            onChange={(e) =>
+                                                alterarForm("numCasa", e.target.value)
+                                            }
                                             disabled={ocupado}
                                         />
                                     </label>
@@ -500,7 +577,9 @@ function Clientes({
                                         Bairro
                                         <input
                                             value={form.bairro}
-                                            onChange={(e) => alterarForm("bairro", e.target.value)}
+                                            onChange={(e) =>
+                                                alterarForm("bairro", e.target.value)
+                                            }
                                             disabled={ocupado}
                                         />
                                     </label>
@@ -511,19 +590,31 @@ function Clientes({
                                     <input
                                         value={form.cep}
                                         placeholder="00000-000"
-                                        onChange={(e) => alterarForm("cep", formatarCep(e.target.value))}
+                                        onChange={(e) =>
+                                            alterarForm(
+                                                "cep",
+                                                formatarCep(e.target.value)
+                                            )
+                                        }
                                         disabled={ocupado}
                                     />
                                 </label>
 
                                 {erroModal && (
-                                    <p className="clientes-modal-erro" role="alert">{erroModal}</p>
+                                    <p className="clientes-modal-erro" role="alert">
+                                        {erroModal}
+                                    </p>
                                 )}
 
                                 <div className="clientes-modal-acoes">
-                                    <button type="button" onClick={fecharModal} disabled={ocupado}>
+                                    <button
+                                        type="button"
+                                        onClick={fecharModal}
+                                        disabled={ocupado}
+                                    >
                                         Cancelar
                                     </button>
+
                                     <button type="submit" disabled={ocupado}>
                                         {ocupado ? "Salvando..." : "Cadastrar"}
                                     </button>
@@ -540,7 +631,9 @@ function Clientes({
                                     <dd>{clienteAtivo.nome}</dd>
 
                                     <dt>Telefone</dt>
-                                    <dd>{clienteAtivo.telefones?.join(", ") || "—"}</dd>
+                                    <dd>
+                                        {clienteAtivo.telefones?.join(", ") || "—"}
+                                    </dd>
 
                                     <dt>Endereço</dt>
                                     <dd>
@@ -553,15 +646,23 @@ function Clientes({
                                     <dd>{clienteAtivo.cep || "—"}</dd>
 
                                     <dt>Pedidos</dt>
-                                    <dd>{contagem ? contagem[clienteAtivo.id] ?? 0 : "—"}</dd>
+                                    <dd>
+                                        {contagem
+                                            ? contagem[clienteAtivo.id] ?? 0
+                                            : "—"}
+                                    </dd>
                                 </dl>
 
                                 {erroModal && (
-                                    <p className="clientes-modal-erro" role="alert">{erroModal}</p>
+                                    <p className="clientes-modal-erro" role="alert">
+                                        {erroModal}
+                                    </p>
                                 )}
 
                                 <div className="clientes-modal-acoes">
-                                    <button type="button" onClick={fecharModal}>Fechar</button>
+                                    <button type="button" onClick={fecharModal}>
+                                        Fechar
+                                    </button>
                                 </div>
                             </div>
                         )}
@@ -571,28 +672,39 @@ function Clientes({
                                 <h2>Excluir cliente</h2>
 
                                 <p>
-                                    Deseja excluir <strong>{clienteAtivo.nome}</strong>? Essa ação não pode ser desfeita.
+                                    Deseja excluir <strong>{clienteAtivo.nome}</strong>?
+                                    Essa ação não pode ser desfeita.
                                 </p>
 
                                 {(contagem?.[clienteAtivo.id] ?? 0) > 0 && (
                                     <p className="clientes-modal-erro" role="alert">
-                                        Este cliente tem {contagem[clienteAtivo.id]} pedido(s)
-                                        vinculado(s) e não pode ser excluído.
+                                        Este cliente tem {contagem[clienteAtivo.id]}
+                                        {" "}pedido(s) vinculado(s) e não pode ser excluído.
                                     </p>
                                 )}
 
                                 {erroModal && (
-                                    <p className="clientes-modal-erro" role="alert">{erroModal}</p>
+                                    <p className="clientes-modal-erro" role="alert">
+                                        {erroModal}
+                                    </p>
                                 )}
 
                                 <div className="clientes-modal-acoes">
-                                    <button type="button" onClick={fecharModal} disabled={ocupado}>
+                                    <button
+                                        type="button"
+                                        onClick={fecharModal}
+                                        disabled={ocupado}
+                                    >
                                         Cancelar
                                     </button>
+
                                     <button
                                         type="button"
                                         onClick={confirmarExclusao}
-                                        disabled={ocupado || (contagem?.[clienteAtivo.id] ?? 0) > 0}
+                                        disabled={
+                                            ocupado ||
+                                            (contagem?.[clienteAtivo.id] ?? 0) > 0
+                                        }
                                     >
                                         {ocupado ? "Excluindo..." : "Excluir"}
                                     </button>
@@ -602,7 +714,6 @@ function Clientes({
                     </div>
                 </div>
             )}
-            </main>
         </div>
     );
 }

@@ -1,3 +1,4 @@
+
 * {
     margin: 0;
     padding: 0;
@@ -9,7 +10,6 @@ body {
     background-color: #faf8f7;
 }
 
-
 /* =========================
    CONTAINER
 ========================= */
@@ -17,10 +17,8 @@ body {
 .clientes-container {
     width: 100%;
     min-height: 100vh;
-
     background-color: #faf8f7;
 }
-
 
 /* =========================
    BARRA SUPERIOR
@@ -29,7 +27,6 @@ body {
 .clientes-header {
     width: 100%;
     height: 53px;
-
     background-color: #5B292B;
 
     display: flex;
@@ -38,7 +35,6 @@ body {
     position: relative;
 }
 
-
 /* =========================
    LOGO
 ========================= */
@@ -46,7 +42,6 @@ body {
 .clientes-logo {
     width: 46px;
     height: 53px;
-
     background-color: #ffffff;
 
     display: flex;
@@ -57,9 +52,7 @@ body {
 .logo-circulo-clientes {
     width: 42px;
     height: 42px;
-
     border-radius: 50%;
-
     background-color: #5B292B;
 
     display: flex;
@@ -71,14 +64,10 @@ body {
 
 .logo-circulo-clientes span {
     color: #ffffff;
-
     font-family: Georgia, serif;
-
     font-size: 17px;
-
     font-weight: bold;
 }
-
 
 /* =========================
    MENU
@@ -98,21 +87,13 @@ body {
 
 .clientes-menu button {
     height: 100%;
-
     border: none;
-
     background: transparent;
-
     color: #ffffff;
-
     font-size: 12px;
-
     font-weight: bold;
-
     cursor: pointer;
-
     white-space: nowrap;
-
     padding: 0;
 }
 
@@ -120,13 +101,11 @@ body {
     opacity: 0.75;
 }
 
-
 /* MENU ATIVO */
 
 .clientes-menu .menu-ativo {
     border-bottom: 2px solid #ffffff;
 }
-
 
 /* =========================
    NOTIFICAÇÃO
@@ -134,18 +113,12 @@ body {
 
 .clientes-notificacao {
     border: none;
-
     background: transparent;
-
     color: #FFD34E;
-
     font-size: 25px;
-
     cursor: pointer;
-
     margin-right: 14px;
 }
-
 
 /* =========================
    BOTÃO FECHAR
@@ -154,20 +127,13 @@ body {
 .botao-fechar-clientes {
     width: 32px;
     height: 42px;
-
     border: none;
-
     background: transparent;
-
     color: #ffffff;
-
     font-size: 30px;
-
     font-weight: 200;
-
     cursor: pointer;
 }
-
 
 /* =========================
    ÁREA PRINCIPAL
@@ -175,12 +141,9 @@ body {
 
 .clientes-main {
     width: 100%;
-
     min-height: calc(100vh - 53px);
-
     padding-top: 56px;
 }
-
 
 /* =========================
    TÍTULO
@@ -188,51 +151,43 @@ body {
 
 .clientes-main h1 {
     text-align: center;
-
     color: #5B292B;
-
     font-size: 18px;
-
     margin-bottom: 44px;
 }
-
 
 /* =========================
    AÇÕES
 ========================= */
 
 .clientes-acoes {
-    width: 727px;
-
+    width: min(727px, calc(100% - 40px));
     margin: 0 auto;
 
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 125px;
 
     align-items: center;
-
-    justify-content: space-between;
+    gap: 20px;
 }
-
 
 /* =========================
    CAMPO DE PESQUISA
 ========================= */
 
 .campo-pesquisa {
-    width: 492px;
+    width: 100%;
+    min-width: 0;
     height: 39px;
 
     background-color: #F0C8D0;
-
     border-radius: 6px;
 
     display: flex;
-
     align-items: center;
 
     padding: 0 13px;
 }
-
 
 /* ÍCONE DE LUPA */
 
@@ -241,34 +196,27 @@ body {
     height: 18px;
 
     color: #111111;
-
     margin-right: 9px;
 
     flex-shrink: 0;
 }
 
-
 .campo-pesquisa input {
     width: 100%;
+    min-width: 0;
 
     border: none;
-
     outline: none;
-
     background: transparent;
 
     color: #222222;
-
     font-size: 12px;
 }
 
-
 .campo-pesquisa input::placeholder {
     color: #222222;
-
     opacity: 1;
 }
-
 
 /* =========================
    BOTÃO CADASTRAR
@@ -279,22 +227,18 @@ body {
     height: 39px;
 
     border: none;
-
     border-radius: 6px;
 
     background-color: #5B292B;
-
     color: #ffffff;
 
     display: flex;
-
     align-items: center;
     justify-content: center;
 
     gap: 9px;
 
     font-size: 13px;
-
     font-weight: bold;
 
     cursor: pointer;
@@ -302,23 +246,18 @@ body {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
-
 .botao-cadastrar:hover {
     opacity: 0.9;
 }
-
 
 /* ÍCONE DE PESSOA */
 
 .icone-pessoa {
     width: 18px;
     height: 18px;
-
     color: #ffffff;
-
     flex-shrink: 0;
 }
-
 
 /* =========================
    TABELA
@@ -326,16 +265,13 @@ body {
 
 .tabela-clientes {
     width: 608px;
-
     margin: 47px auto 0;
 
     background-color: #ffffff;
-
     border-radius: 6px;
 
     overflow: hidden;
 }
-
 
 /* =========================
    ESTRUTURA DAS LINHAS
@@ -355,7 +291,6 @@ body {
     align-items: center;
 }
 
-
 /* =========================
    CABEÇALHO DA TABELA
 ========================= */
@@ -364,16 +299,13 @@ body {
     min-height: 44px;
 
     background-color: #F0C8D0;
-
     color: #111111;
 
     font-size: 11px;
-
     font-weight: bold;
 
     text-align: center;
 }
-
 
 /* =========================
    LINHAS DOS CLIENTES
@@ -383,14 +315,11 @@ body {
     min-height: 44px;
 
     background-color: #ffffff;
-
     color: #111111;
 
     font-size: 11px;
-
     text-align: center;
 }
-
 
 /* =========================
    COLUNAS
@@ -414,13 +343,10 @@ body {
 
 .coluna-acoes {
     display: flex;
-
     align-items: center;
     justify-content: center;
-
     gap: 21px;
 }
-
 
 /* =========================
    DIVISÃO DA COLUNA #
@@ -430,13 +356,11 @@ body {
     min-height: 44px;
 
     display: flex;
-
     align-items: center;
     justify-content: center;
 
     border-right: 1px solid #dfa9b3;
 }
-
 
 /* =========================
    BOTÃO OLHO
@@ -447,70 +371,79 @@ body {
     height: 25px;
 
     border: 1px solid #555555;
-
     border-radius: 5px;
 
     background-color: #ffffff;
-
     color: #111111;
 
     cursor: pointer;
 
     display: flex;
-
     align-items: center;
     justify-content: center;
 
     padding: 4px;
 }
 
-
 .botao-visualizar:hover {
     background-color: #f5f5f5;
 }
-
 
 .botao-visualizar svg {
     width: 17px;
     height: 17px;
 }
 
-
 /* =========================
    BOTÃO LIXEIRA
 ========================= */
 
-.botao-excluir {
+.clientes-container button.botao-excluir {
     width: 20px;
     height: 25px;
 
     border: none;
+    border-radius: 0;
 
-    background: transparent;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+
+    box-shadow: none !important;
+    appearance: none;
+    -webkit-appearance: none;
 
     color: #ff1f1f;
 
     cursor: pointer;
 
     display: flex;
-
     align-items: center;
     justify-content: center;
 
     padding: 2px;
+    line-height: 1;
 }
 
+.clientes-container button.botao-excluir:hover {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
 
-.botao-excluir:hover {
     color: #cc0000;
 }
 
+.clientes-container button.botao-excluir:focus,
+.clientes-container button.botao-excluir:active {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
 
 .botao-excluir svg {
     width: 18px;
     height: 18px;
 }
-
 
 /* =========================
    RESPONSIVIDADE
@@ -528,39 +461,34 @@ body {
 
     .clientes-acoes {
         width: 85%;
+        grid-template-columns: minmax(0, 1fr) 125px;
     }
 
     .campo-pesquisa {
-        width: 70%;
+        width: 100%;
     }
 
     .tabela-clientes {
         width: 90%;
-
         overflow-x: auto;
     }
 }
-
 
 @media (max-width: 600px) {
 
     .clientes-header {
         height: auto;
-
         min-height: 53px;
-
         flex-wrap: wrap;
     }
 
     .clientes-menu {
         order: 3;
-
         width: 100%;
 
         overflow-x: auto;
 
         padding: 8px;
-
         margin: 0;
 
         gap: 20px;
@@ -569,8 +497,7 @@ body {
     .clientes-acoes {
         width: 90%;
 
-        flex-direction: column;
-
+        grid-template-columns: 1fr;
         gap: 15px;
     }
 
@@ -580,44 +507,58 @@ body {
 
     .botao-cadastrar {
         width: 140px;
+        justify-self: center;
     }
 
     .tabela-clientes {
         width: 95%;
-
         overflow-x: auto;
     }
 }
 
-/* ESTADOS DA LISTA (API) */
+/* =========================
+   ESTADOS DA LISTA (API)
+========================= */
 
-.cliente-estado{
+.cliente-estado {
     padding: 14px;
     text-align: center;
     color: #5B292B;
 }
 
-/* Aviso de sucesso */
+/* =========================
+   AVISO DE SUCESSO
+========================= */
+
 .clientes-aviso {
     margin: 8px 0 12px;
     padding: 10px 14px;
+
     border-radius: 8px;
+
     background: #dff2df;
     color: #1e6b1e;
+
     font-size: 14px;
     font-weight: bold;
     text-align: center;
 }
 
-/* Janelas (cadastrar, visualizar, excluir) */
+/* =========================
+   JANELAS (CADASTRAR, VISUALIZAR, EXCLUIR)
+========================= */
+
 .clientes-modal-fundo {
     position: fixed;
     inset: 0;
     z-index: 1000;
+
     display: flex;
     align-items: center;
     justify-content: center;
+
     padding: 20px;
+
     background: #00000070;
 }
 
@@ -625,10 +566,14 @@ body {
     width: min(460px, 100%);
     max-height: 92vh;
     overflow-y: auto;
+
     padding: 28px;
+
     border-radius: 12px;
+
     background: #ffffff;
     box-shadow: 0 8px 30px #00000030;
+
     color: #5b292b;
 }
 
@@ -653,6 +598,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 4px;
+
     font-size: 14px;
     font-weight: bold;
 }
@@ -660,8 +606,10 @@ body {
 .clientes-modal input {
     height: 42px;
     padding: 0 12px;
+
     border: 1px solid #b99a9d;
     border-radius: 8px;
+
     color: #5b292b;
     font-size: 16px;
 }
@@ -676,6 +624,7 @@ body {
     display: grid;
     grid-template-columns: 100px 1fr;
     gap: 10px 12px;
+
     font-size: 15px;
 }
 
@@ -697,10 +646,13 @@ body {
 
 .clientes-modal-acoes button {
     padding: 11px 20px;
+
     border: 1px solid #5b292b;
     border-radius: 8px;
+
     background: #ffffff;
     color: #5b292b;
+
     font-size: 15px;
     cursor: pointer;
 }
