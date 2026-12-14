@@ -42,7 +42,6 @@ function App() {
 
     const [avisoLogin, setAvisoLogin] = useState("");
     const [carrinho, setCarrinho] = useState([]);
-    const [cliente, setCliente] = useState(null);
     const [idPedidoAberto, setIdPedidoAberto] = useState(null);
     const [pedidoCriado, setPedidoCriado] = useState(null);
 
@@ -68,7 +67,7 @@ function App() {
         function aoExpirar() {
             setAvisoLogin("Sua sessão expirou. Entre novamente.");
             setCarrinho([]);
-            setCliente(null);
+            setPedidoCriado(null);
             setTela("login");
         }
 
@@ -95,7 +94,7 @@ function App() {
         limparSessao();
         setAvisoLogin("");
         setCarrinho([]);
-        setCliente(null);
+        setPedidoCriado(null);
         setTela("login");
     }
 
@@ -116,87 +115,49 @@ function App() {
         setTela("detalhePedido");
     }
 
-    // Calcula uma data prevista para sete dias depois.
-    function calcularDataPrevista() {
-        const data = new Date();
-
-        data.setDate(data.getDate() + 7);
-        data.setHours(15, 0, 0, 0);
-
-        const ajustar = (numero) =>
-            String(numero).padStart(2, "0");
-
-        return (
-            `${data.getFullYear()}-` +
-            `${ajustar(data.getMonth() + 1)}-` +
-            `${ajustar(data.getDate())}T15:00:00`
-        );
-    }
-
-    // Finaliza o pedido
-    async function finalizarPedido(clienteCadastrado, entrega = {}) {
-        try {
-            if (!clienteCadastrado?.id) {
-                alert(
-                    "Não foi possível identificar o cliente cadastrado."
-                );
-                return;
-            }
-
-            if (carrinho.length === 0) {
-                alert("Adicione pelo menos um produto ao carrinho.");
-                return;
-            }
-
-            // Monta os itens preservando as personalizações
-            // que possuem correspondência no modelo conhecido da API.
-            const itens = carrinho.map((produto) => ({
-                idProduto: produto.idProduto ?? produto.id,
-                quantidade: produto.quantidade || 1,
-                peso: produto.peso,
-                tipoMassa: produto.tipoMassa,
-                tipoRecheio: produto.tipoRecheio,
-                tema: produto.tema,
-                andar: produto.andar,
-                cobertura: produto.cobertura,
-                decoracao: produto.decoracao,
-                restricoes: produto.restricoes
-            }));
-
-            const ehEntrega = entrega.formaEntrega === "ENTREGA";
-
-            const dadosPedido = {
-                idCliente: clienteCadastrado.id,
-                // Quem está logado, e não um nome fixo: antes todo pedido saía em nome da "Gabriela".
-                nomeGerente: obterSessao()?.nome || obterSessao()?.login,
-                dataPrevista: calcularDataPrevista(),
-                formaEntrega: ehEntrega ? "ENTREGA" : "RETIRADA",
-                ...(ehEntrega && {
-                    entregaRua: entrega.rua,
-                    entregaNumCasa: entrega.numCasa,
-                    entregaBairro: entrega.bairro,
-                    entregaCep: entrega.cep
-                }),
-                itens
-            };
-
-            await cadastrarPedido(dadosPedido);
-
-            setCliente(clienteCadastrado);
-            setCarrinho([]);
-            setTela("pedidoRealizado");
-
-        } catch (erro) {
-            console.error("Erro ao criar pedido:", erro);
-
-            if (erro.status !== 401) {
-                alert(
-                    erro.message ||
-                    "Não foi possível criar o pedido."
-                );
-            }
-            throw erro;
+    async function finalizarPedido(clienteCadastrado, entrega) {
+        if (!clienteCadastrado?.id) {
+            throw new Error("Não foi possível identificar o cliente cadastrado.");
         }
+        if (!carrinho.length) {
+            throw new Error("Adicione pelo menos um produto ao carrinho.");
+        }
+
+        const itens = carrinho.map((produto) => ({
+            idProduto: produto.idProduto ?? produto.id,
+            quantidade: produto.quantidade || 1,
+            peso: produto.peso,
+            tipoMassa: produto.tipoMassa,
+            tipoRecheio: produto.tipoRecheio,
+            tema: produto.tema,
+            andar: produto.andar,
+            cobertura: produto.cobertura,
+            decoracao: produto.decoracao,
+            restricoes: produto.restricoes
+        }));
+
+        const ehEntrega = entrega.formaEntrega === "ENTREGA";
+
+        const dadosPedido = {
+            idCliente: clienteCadastrado.id,
+            // Quem está logado, e não um nome fixo: antes todo pedido saía em nome da "Gabriela".
+            nomeGerente: obterSessao()?.nome || obterSessao()?.login,
+            dataPrevista: entrega.dataPrevista,
+            desconto: entrega.desconto,
+            formaEntrega: ehEntrega ? "ENTREGA" : "RETIRADA",
+            ...(ehEntrega && {
+                entregaRua: entrega.rua,
+                entregaNumCasa: entrega.numCasa,
+                entregaBairro: entrega.bairro,
+                entregaCep: entrega.cep
+            }),
+            itens
+        };
+
+        const criado = await cadastrarPedido(dadosPedido);
+        setPedidoCriado(criado);
+        setCarrinho([]);
+        setTela("pedidoRealizado");
     }
 
     // Corrige o acesso à tela antes de renderizá-la.
@@ -237,6 +198,8 @@ function App() {
         if (telaAtual === "pedido") {
             return (
                 <Pedido
+                    abrirCarrinho={() => setTela("carrinho")}
+                    quantidadeCarrinho={carrinho.length}
                     voltarDashboard={
                         podeAcessarTela(perfil, "dashboard")
                             ? () => setTela("dashboard")
@@ -294,6 +257,7 @@ function App() {
         if (telaAtual === "dados") {
             return (
                 <DadosCliente
+                    itens={carrinho}
                     voltarCarrinho={() => setTela("carrinho")}
                     confirmarContato={finalizarPedido}
                 />
@@ -457,6 +421,8 @@ function App() {
     return (
         <>
             <BarraNavegacao
+                abrirCarrinho={() => setTela("carrinho")}
+                quantidadeCarrinho={carrinho.length}
                 telaAtiva={
                     telaAtual === "aprovarPedido"
                         ? "pendentes"

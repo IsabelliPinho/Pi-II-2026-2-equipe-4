@@ -152,6 +152,7 @@ body {
 
 /* Data e horário previstos */
 .dados-cliente-data {
+    min-width: 0;
     border: none;
     padding: 0;
     display: flex;
@@ -178,6 +179,8 @@ body {
 }
 
 .dados-cliente-data input {
+    width: 100%;
+    min-width: 0;
     height: 42px;
     padding: 0 12px;
     border: 1px solid #b99a9d;
@@ -281,4 +284,39 @@ body {
     .dados-cliente-titulo h1 {
         font-size: 22px;
     }
+}
+
+.dados-cliente-valores {
+    background: #fcf3f4;
+    border: 1px solid #edd6da;
+    border-radius: 10px;
+    color: #5b292b;
+    padding: 16px;
+    display: grid;
+    gap: 12px;
+    font-size: 15px;
+}
+
+.dados-cliente-valores > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.dados-cliente-valores input {
+    width: 142px;
+    padding: 9px 10px;
+    font-size: 16px;
+    text-align: right;
+    border: 1px solid #b99a9d;
+    border-radius: 6px;
+    color: inherit;
+}
+
+.dados-cliente-valores [aria-live] {
+    padding-top: 12px;
+    border-top: 1px solid #e6cdd1;
+    font-size: 17px;
 }

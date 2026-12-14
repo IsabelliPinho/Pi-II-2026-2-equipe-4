@@ -1,8 +1,14 @@
 import { useState } from "react";
 import "../styles/DadosCliente.css";
+import { agoraNaLoja, calcularValores, moeda } from "../utils/Pedidos";
 import { ApiError, buscarClientes, cadastrarCliente, verificarEntrega } from "../services/api";
 
-function DadosCliente({ voltarCarrinho, confirmarContato }) {
+function DadosCliente({ itens, voltarCarrinho, confirmarContato }) {
+    const [data, setData] = useState("");
+    const [hora, setHora] = useState("");
+    const [desconto, setDesconto] = useState("");
+    const valores = calcularValores(itens, desconto);
+    const hoje = agoraNaLoja().slice(0, 10);
     const [nome, setNome] = useState("");
     const [telefone, setTelefone] = useState("");
     const [rua, setRua] = useState("");
@@ -43,10 +49,12 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
         return numeros;
     }
 
-        // RF005: dados de atendimento enviados junto com o cliente
+    // RF005: dados de atendimento enviados junto com o cliente
     function montarEntrega() {
         return {
             formaEntrega,
+            dataPrevista: `${data}T${hora}:00`,
+            desconto: valores.desconto / 100,
             rua: rua.trim(),
             numCasa: numCasa.trim(),
             bairro: bairro.trim(),
@@ -92,8 +100,13 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
         if (carregando) return;
 
         setErro("");
-        setClienteExistente(null);
         setForaDoRaio("");
+
+        if (!data || !hora || `${data}T${hora}` <= agoraNaLoja()) {
+            setErro("Escolha uma data e um horário futuros no horário da loja.");
+            return;
+        }
+        if (valores.erro) return;
 
         const telefoneNumeros = telefone.replace(/\D/g, "");
         const cepFormatado = formatarCep(cep);
@@ -147,7 +160,7 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
 
             if (!(await entregaPermitida())) return;
 
-            const resultado = await cadastrarCliente(dadosCliente);
+            const resultado = clienteExistente ?? await cadastrarCliente(dadosCliente);
 
             if (!resultado?.id) {
                 throw new Error(
@@ -155,6 +168,8 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
                 );
             }
 
+            // Se a loja recusar o prazo, permita corrigir sem repetir o cadastro.
+            setClienteExistente(resultado);
             await confirmarContato(resultado, montarEntrega());
         } catch (error) {
             console.error("Erro ao confirmar contato:", error);
@@ -179,22 +194,6 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
                     setErro(`${error.message} ${erroBusca.message}`);
                 }
             }
-        } finally {
-            setCarregando(false);
-        }
-    }
-
-        async function usarCadastroExistente() {
-        setCarregando(true);
-        setErro("");
-        setForaDoRaio("");
-
-        try {
-            if (!(await entregaPermitida())) return;
-
-            await confirmarContato(clienteExistente, montarEntrega());
-        } catch (error) {
-            setErro(error.message || "Não foi possível concluir o pedido.");
         } finally {
             setCarregando(false);
         }
@@ -341,6 +340,67 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
                         </label>
                     </fieldset>
 
+                    <fieldset className="dados-cliente-data" disabled={carregando}>
+                        <legend>
+                            {formaEntrega === "ENTREGA" ? "Entrega" : "Retirada"} · horário da loja
+                        </legend>
+                        <label>
+                            Data
+                            <input
+                                id="data-prevista"
+                                type="date"
+                                min={hoje}
+                                max="9999-12-31"
+                                value={data}
+                                onChange={(e) => {
+                                    setData(e.target.value);
+                                    setErro("");
+                                }}
+                                required
+                            />
+                        </label>
+                        <label>
+                            Horário
+                            <input
+                                id="hora-prevista"
+                                type="time"
+                                value={hora}
+                                onChange={(e) => {
+                                    setHora(e.target.value);
+                                    setErro("");
+                                }}
+                                required
+                            />
+                        </label>
+                    </fieldset>
+
+                    <section className="dados-cliente-valores" aria-label="Valores do pedido">
+                        {valores.subtotal != null && (
+                            <div>Subtotal <span>{moeda(valores.subtotal)}</span></div>
+                        )}
+                        <div>
+                            <label htmlFor="desconto">Desconto em R$ (opcional)</label>
+                            <input
+                                id="desconto"
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={desconto}
+                                onChange={(e) => setDesconto(e.target.value)}
+                                disabled={carregando}
+                                aria-invalid={Boolean(valores.erro)}
+                            />
+                        </div>
+                        {valores.erro ? (
+                            <p className="dados-cliente-erro" role="alert">{valores.erro}</p>
+                        ) : (
+                            <div aria-live="polite">
+                                <strong>Total a pagar</strong>
+                                <strong>{moeda(valores.total)}</strong>
+                            </div>
+                        )}
+                    </section>
+
                     {foraDoRaio && (
                         <div className="dados-cliente-aviso" role="alert">
                             <p>{foraDoRaio}</p>
@@ -363,10 +423,9 @@ function DadosCliente({ voltarCarrinho, confirmarContato }) {
                     )}
 
                     <button
-                        type={clienteExistente ? "button" : "submit"}
+                        type="submit"
                         className="dados-cliente-confirmar"
-                        onClick={clienteExistente ? usarCadastroExistente : undefined}
-                        disabled={carregando}
+                        disabled={carregando || Boolean(valores.erro)}
                     >
                         {carregando ? "Processando..." : clienteExistente
                             ? "Usar cadastro existente"

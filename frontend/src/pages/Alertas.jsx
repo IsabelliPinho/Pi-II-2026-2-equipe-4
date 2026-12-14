@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import "../styles/Alertas.css";
 import { buscarClientes, consultarPedidos } from "../services/api";
 import { diasAte, formatarDia } from "../utils/Pedidos";
-import { lerLidos, pedidosProximos, salvarLidos } from "../utils/Lembretes";
+import { lerLidos, naoLido, pedidosProximos, salvarLidos } from "../utils/Lembretes";
 
 function Alertas({
     voltarDashboard,
@@ -43,7 +43,7 @@ function Alertas({
             .catch(() => {});
     }, []);
 
-    const naoLidos = pedidos.filter((p) => !lidos.has(p.id));
+    const naoLidos = pedidos.filter((p) => naoLido(p, lidos));
 
     const grupos = [
         { chave: "atrasados", titulo: "Atrasados", classe: "titulo-atrasado", itens: naoLidos.filter((p) => p.dias < 0) },
@@ -55,8 +55,8 @@ function Alertas({
     const contar = (chave) => grupos.find((g) => g.chave === chave).itens.length;
 
     function marcarTodosComoLidos() {
-        const novo = new Set(lidos);
-        naoLidos.forEach((p) => novo.add(p.id));
+        const novo = lerLidos();
+        naoLidos.forEach((p) => novo.set(p.id, p.dataPrevista));
         setLidos(novo);
         salvarLidos(novo);
     }
@@ -117,7 +117,7 @@ function Alertas({
                                         {" — "}
                                         {p.formaEntrega === "ENTREGA" ? "Entrega" : "Retirada"}
                                         {" — "}
-                                        {formatarDia(p.dataPrevista)}
+                                        {formatarDia(p.dataPrevista)} às {p.dataPrevista.slice(11, 16)}
                                     </span>
 
                                     <button

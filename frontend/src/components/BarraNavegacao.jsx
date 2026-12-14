@@ -3,7 +3,7 @@ import { podeAcessarTela } from "../utils/Permissoes";
 import { obterPerfil } from "../services/auth";
 import { useEffect, useState } from "react";
 import { consultarPedidos } from "../services/api";
-import { EVENTO_LEMBRETES, lerLidos, pedidosProximos } from "../utils/Lembretes";
+import { EVENTO_LEMBRETES, lerLidos, naoLido, pedidosProximos } from "../utils/Lembretes";
 
 const ITENS = [
     { tela: "dashboard", rotulo: "Dashboard", acao: "abrirDashboard" },
@@ -15,8 +15,8 @@ const ITENS = [
 ];
 
 // Barra fixa no topo, compartilhada pelas telas do painel
-function BarraNavegacao({ telaAtiva, fechar, ...acoes }) {
-        const [novos, setNovos] = useState(0);
+function BarraNavegacao({ telaAtiva, fechar, quantidadeCarrinho, ...acoes }) {
+    const [novos, setNovos] = useState(0);
 
     // RF008: quantos lembretes ainda não foram lidos
     useEffect(() => {
@@ -27,7 +27,7 @@ function BarraNavegacao({ telaAtiva, fechar, ...acoes }) {
                 .then((dados) => {
                     if (!ativo) return;
                     const lidos = lerLidos();
-                    setNovos(pedidosProximos(dados).filter((p) => !lidos.has(p.id)).length);
+                    setNovos(pedidosProximos(dados).filter((p) => naoLido(p, lidos)).length);
                 })
                 .catch(() => ativo && setNovos(0));
         }
@@ -61,6 +61,12 @@ function BarraNavegacao({ telaAtiva, fechar, ...acoes }) {
                     </button>
                 ))}
             </nav>
+
+            {quantidadeCarrinho > 0 && (
+                <button type="button" className="barra-nav-carrinho" onClick={acoes.abrirCarrinho}>
+                    Ver carrinho ({quantidadeCarrinho})
+                </button>
+            )}
 
             <button
                 type="button"

@@ -361,3 +361,47 @@ body {
         font-size: 13px;
     }
 }
+
+.pedido-atalhos {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.botao-ver-carrinho {
+    min-height: 44px;
+    border: 1px solid #f6d9de;
+    border-radius: 8px;
+    padding: 0 12px;
+    background: #f6d9de;
+    color: #5b292b;
+    font: bold 14px Arial, sans-serif;
+    cursor: pointer;
+}
+
+.botao-ver-carrinho:hover {
+    background: white;
+}
+
+.botao-ver-carrinho:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
+@media (max-width: 610px) {
+    .pedido-header {
+        justify-content: center;
+        padding: 8px;
+    }
+    .pedido-header h1 {
+        width: 100%;
+        text-align: center;
+        font-size: 20px;
+    }
+    .botao-ver-carrinho,
+    .pedido-atalhos .botao-voltar-painel {
+        font-size: 13px;
+        padding: 0 8px;
+    }
+}

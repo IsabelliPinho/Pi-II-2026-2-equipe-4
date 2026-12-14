@@ -5,14 +5,6 @@ export const STATUS_ATENDIDO = "ATENDIDO";
 // Status aceitos pelo sistema: texto e classe CSS.
 export const STATUS = {
 
-    PENDENTE: { rotulo: "Pendente", classe: "status-pendente" },
-    CONFIRMADO: { rotulo: "Confirmado", classe: "status-pendente" },
-    EM_PRODUCAO: { rotulo: "Em produção", classe: "status-pendente" },
-    PRONTO: { rotulo: "Pronto", classe: "status-pendente" },
-    ENTREGUE: { rotulo: "Entregue", classe: "status-entregue" },
-    ATENDIDO: {rotulo: "Atendido", classe: "status-entregue"},
-    CANCELADO: { rotulo: "Cancelado", classe: "status-cancelado" },
-
     PENDENTE: {
         rotulo: "Pendente",
         classe: "status-pendente"
@@ -66,11 +58,51 @@ export const formatarDia = (iso) =>
         ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
         : "—";
 
-// "2026-09-25T15:00:00" -> "25/09/2026"
-export const formatarData = (iso) =>
-    iso
-        ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
-        : "—";
+// A API fornece data local, com horário nos prazos de entrega e retirada.
+export function formatarData(iso) {
+    if (!iso) return "—";
+    const dia = `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    return iso.includes("T") ? `${dia} às ${iso.slice(11, 16)}` : dia;
+}
+
+// A data combinada com a loja é enviada sem conversão para UTC.
+const relogioLoja = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Fortaleza", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+});
+
+export function agoraNaLoja() {
+    const partes = Object.fromEntries(
+        relogioLoja.formatToParts(new Date()).map(({ type, value }) => [type, value])
+    );
+    return `${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}`;
+}
+
+export const moeda = (centavos) =>
+    (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// No cadastro o preço vem do carrinho. Na aprovação vem do catálogo.
+export function calcularValores(itens, desconto, produtos) {
+    let subtotal = 0;
+    for (const item of itens) {
+        const preco = produtos ? produtos[item.idProduto]?.preco : item.preco;
+        if (preco == null || !Number.isFinite(Number(preco))) {
+            return { erro: "Preço indisponível. Confira o catálogo antes de continuar." };
+        }
+        subtotal += Math.round(Number(preco) * 100) * (item.quantidade ?? 1);
+    }
+
+    const valor = String(desconto ?? "").trim() || "0";
+    if (!/^\d{1,8}([,.]\d{1,2})?$/.test(valor)) {
+        return { subtotal, erro: "Informe um desconto em reais, como 10,50." };
+    }
+    const centavos = Math.round(Number(valor.replace(",", ".")) * 100);
+    if (centavos > subtotal) {
+        return { subtotal, erro: "O desconto não pode ser maior que o subtotal." };
+    }
+
+    return { subtotal, desconto: centavos, total: subtotal - centavos };
+}
 
 // Calcula quantos dias faltam até a data prevista.
 // Resultado negativo significa que o pedido está atrasado.

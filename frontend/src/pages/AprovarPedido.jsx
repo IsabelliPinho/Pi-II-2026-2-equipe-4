@@ -7,12 +7,9 @@ import {
     buscarPedido,
     listarProdutos
 } from "../services/api";
-import { formatarData } from "../utils/Pedidos";
+import { calcularValores, formatarData, moeda } from "../utils/Pedidos";
 import { obterPerfil } from "../services/auth";
 import { podeCancelarPedido } from "../utils/Permissoes";
-
-const moeda = (n) =>
-    Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 // Aprovar = PENDENTE -> CONFIRMADO | Cancelar = PENDENTE -> CANCELADO
 function AprovarPedido({ idPedido, voltar }) {
@@ -47,11 +44,7 @@ function AprovarPedido({ idPedido, voltar }) {
 
     const itens = pedido?.itens ?? [];
 
-    const total = itens.reduce(
-        (soma, item) =>
-            soma + Number(produtos[item.idProduto]?.preco || 0) * (item.quantidade || 1),
-        0
-    );
+    const valores = calcularValores(itens, pedido?.desconto, produtos);
 
     const pendente = pedido?.statusPedido === "PENDENTE";
     const numero = idPedido ? String(idPedido).padStart(3, "0") : "—";
@@ -123,8 +116,16 @@ function AprovarPedido({ idPedido, voltar }) {
                         />
 
                         <section className="aprovar-card">
-                            <h2>Valor Total (R$)</h2>
-                            <input readOnly value={moeda(total)} />
+                            <h2>Valores do pedido</h2>
+                            {valores.erro ? (
+                                <p className="aprovar-erro" role="alert">{valores.erro}</p>
+                            ) : (
+                                <>
+                                    <div>Subtotal de {moeda(valores.subtotal)}</div>
+                                    <div>Desconto de {moeda(valores.desconto)}</div>
+                                    <strong>Total a pagar {moeda(valores.total)}</strong>
+                                </>
+                            )}
                         </section>
                     </div>
 
@@ -173,7 +174,7 @@ function AprovarPedido({ idPedido, voltar }) {
                             <button
                                 className="aprovar-botao aprovar-botao-ok"
                                 onClick={aprovar}
-                                disabled={!pendente || salvando}
+                                disabled={!pendente || salvando || Boolean(valores.erro)}
                             >
                                 {salvando ? "Salvando..." : "Aprovar Pedido"}
                             </button>
