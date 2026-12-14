@@ -1,4 +1,4 @@
--- Seed opcional para o Marco Final. Execute com psql 16+ após a migração 08.
+-- Seed opcional para o Marco Final. Execute com psql 16+ após a migração 10.
 \set ON_ERROR_STOP on
 
 BEGIN;
@@ -120,8 +120,8 @@ WITH catalogo (ordem, nome, preco, massa, recheio) AS (
            (8, 'Trufa de Maracujá', 4.50, NULL, NULL)
 ),
 novos AS (
-    INSERT INTO produto (nome, preco)
-    SELECT nome, preco FROM catalogo
+    INSERT INTO produto (nome, preco, unidade)
+    SELECT nome, preco, CASE WHEN ordem <= 4 THEN 'KG' ELSE 'UN' END FROM catalogo
     RETURNING id, nome
 )
 SELECT c.ordem, n.id, c.massa, c.recheio

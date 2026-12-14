@@ -12,6 +12,7 @@ import {
 
 import {
     STATUS,
+    estaPendente,
     diasAte,
     formatarData,
     formatarDia
@@ -154,7 +155,7 @@ function DetalhePedido({
 
     // Abre o formulário com os dados atuais do pedido.
     function iniciarEdicao() {
-        if (!pedido) return;
+        if (!pedido || !estaPendente(pedido.statusPedido)) return;
 
         setDadosEdicao({
             dataPrevista: prepararDataEdicao(pedido.dataPrevista),
@@ -191,7 +192,7 @@ function DetalhePedido({
     async function salvarEdicao(evento) {
         evento.preventDefault();
 
-        if (!pedido || !idPedido) return;
+        if (!pedido || !idPedido || !estaPendente(pedido.statusPedido)) return;
 
         if (!dadosEdicao.dataPrevista) {
             setErroEdicao("Informe a data e o horário previstos.");
@@ -332,21 +333,20 @@ function DetalhePedido({
 
                 {pedido && (
                     <>
-                        <button
-                            className="botao-editar-pedido"
-                            type="button"
-                            onClick={
-                                editando
-                                    ? cancelarEdicao
-                                    : iniciarEdicao
-                            }
-                            disabled={salvando}
-                        >
-                            {editando ? "Cancelar edição" : "Editar"}
-                        </button>
+                        {estaPendente(pedido.statusPedido) ? (
+                            <button
+                                className="botao-editar-pedido"
+                                type="button"
+                                onClick={editando ? cancelarEdicao : iniciarEdicao}
+                                disabled={salvando}
+                            >
+                                {editando ? "Cancelar edição" : "Editar"}
+                            </button>
+                        ) : (
+                            <p className="detalhe-aviso">Pedido encerrado. Apenas consulta.</p>
+                        )}
 
-                        {/* FORMULÁRIO DE EDIÇÃO */}
-                        {editando && (
+                        {editando && estaPendente(pedido.statusPedido) && (
                             <section className="card-detalhe formulario-edicao">
                                 <h2>Editar informações do pedido</h2>
 

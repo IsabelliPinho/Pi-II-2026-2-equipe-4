@@ -1,5 +1,6 @@
 
 import "../styles/Carrinho.css";
+import { calcularValores, moeda, valorDaLinha } from "../utils/Pedidos";
 import ItensPedido from "../components/ItensPedido";
 
 function Carrinho({
@@ -10,10 +11,7 @@ function Carrinho({
     esvaziarCarrinho,
     removerProduto
 }) {
-    const total = carrinho.reduce(
-        (soma, produto) => soma + Number(produto.preco || 0),
-        0
-    );
+    const { total, erro } = calcularValores(carrinho);
 
     return (
         <div className="carrinho-container">
@@ -44,10 +42,7 @@ function Carrinho({
                             renderAcoes={(produto, index) => (
                                 <>
                                     <span>
-                                        {Number(produto.preco).toLocaleString("pt-BR", {
-                                            style: "currency",
-                                            currency: "BRL"
-                                        })}
+                                        {erro ? "—" : moeda(valorDaLinha(produto))}
                                     </span>
                                     <button
                                         type="button"
@@ -69,10 +64,7 @@ function Carrinho({
                 <p className="total-carrinho">
                     <strong>
                         Total:{" "}
-                        {total.toLocaleString("pt-BR", {
-                            style: "currency",
-                            currency: "BRL"
-                        })}
+                        {erro || moeda(total)}
                     </strong>
                 </p>
 
@@ -83,7 +75,7 @@ function Carrinho({
                     <button
                         className="botao-realizar"
                         onClick={realizarPedido}
-                        disabled={carrinho.length === 0}
+                        disabled={carrinho.length === 0 || Boolean(erro)}
                     >
                         Realizar Pedido
                     </button>

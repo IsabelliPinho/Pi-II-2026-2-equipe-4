@@ -40,6 +40,17 @@ public class ItemPedidoEntity {
     @Column(precision = 6, scale = 3)
     private BigDecimal peso;
 
+    @Column(name = "valor_item", precision = 23, scale = 2)
+    private BigDecimal valorItem;
+
+    public BigDecimal getValorItem() {
+        return valorItem;
+    }
+
+    public void setValorItem(BigDecimal valorItem) {
+        this.valorItem = valorItem;
+    }
+
     @Column(name = "tipo_recheio", length = 60)
     private String tipoRecheio;
 

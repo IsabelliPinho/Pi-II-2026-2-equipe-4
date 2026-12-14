@@ -71,15 +71,30 @@ SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'pu
 SQL
 }
 
+verificar_10() {
+    sql <<'SQL'
+SELECT EXISTS (SELECT FROM information_schema.columns WHERE table_schema='public'
+               AND table_name='produto' AND column_name='unidade' AND is_nullable='NO'
+               AND column_default LIKE '''UN''%')
+   AND EXISTS (SELECT FROM pg_constraint WHERE conrelid='public.produto'::regclass
+               AND conname='ck_produto_unidade' AND convalidated)
+   AND EXISTS (SELECT FROM information_schema.columns WHERE table_schema='public'
+               AND table_name='item_pedido' AND column_name='valor_item'
+               AND numeric_precision=23 AND numeric_scale=2);
+SQL
+}
+
+ok10=$(verificar_10)
 ok08=$(verificar_08)
 ok09=$(verificar_09)
-if [ "$ok08" = t ] && [ "$ok09" = t ]; then
-    echo "Banco atualizado até a migração 09. Nenhuma alteração necessária."
+if [ "$ok08" = t ] && [ "$ok09" = t ] && [ "$ok10" = t ]; then
+    echo "Banco atualizado até a migração 10. Nenhuma alteração necessária."
     exit 0
 fi
 set --
 if [ "$ok08" != t ]; then set -- "$@" 08-unicidade-cadastros.sql; fi
 if [ "$ok09" != t ]; then set -- "$@" 09-backend1.sql; fi
+if [ "$ok10" != t ]; then set -- "$@" 10-unidades.sql; fi
 for arquivo do
     [ -s "/migracoes/$arquivo" ] || falhar "Arquivo ausente em db/init/$arquivo."
     echo "Pendente | $arquivo"
@@ -118,5 +133,5 @@ for arquivo do
     # Cada arquivo já possui BEGIN e COMMIT. ON_ERROR_STOP interrompe o lote na primeira falha.
     sql -f "/migracoes/$arquivo" || falhar "Falha em $arquivo. Confira a mensagem acima e preserve o backup."
 done
-[ "$(verificar_08)" = t ] && [ "$(verificar_09)" = t ] || falhar "Validação final incompleta. Confira o esquema."
-echo "Banco atualizado até a migração 09. Suba a aplicação com docker compose up -d --build."
+[ "$(verificar_08)" = t ] && [ "$(verificar_09)" = t ] && [ "$(verificar_10)" = t ] || falhar "Validação final incompleta. Confira o esquema."
+echo "Banco atualizado até a migração 10. Suba a aplicação com docker compose up -d --build."

@@ -48,7 +48,7 @@ Todos os campos deste exemplo são obrigatórios no cadastro.
   "rua": "Rua A",
   "numCasa": "12",
   "bairro": "Centro",
-  "cep": "63540-000"
+  "cep": "63700-615"
 }
 ```
 
@@ -71,7 +71,7 @@ Use IDs existentes e uma data futura. A API define `id`, `dataPedido`, `atualiza
   "entregaRua": "Rua A",
   "entregaNumCasa": "12",
   "entregaBairro": "Centro",
-  "entregaCep": "63540-000",
+  "entregaCep": "63700-615",
   "desconto": 5.50,
   "itens": [
     {"idProduto": 1, "quantidade": 1, "peso": 1.5, "tema": "Flores", "restricoes": "Sem leite"}
@@ -80,8 +80,9 @@ Use IDs existentes e uma data futura. A API define `id`, `dataPedido`, `atualiza
 ```
 
 - Informe `idCliente`, `nomeGerente` de até 120 caracteres, `dataPrevista`, `formaEntrega` e ao menos um item. ENTREGA exige os quatro campos de endereço, com os limites do cadastro de cliente. RETIRADA limpa esses campos.
-- O desconto é opcional, começa em zero e aceita até 99999999,99 com até duas casas decimais.
-- Cada item exige `idProduto`. A quantidade deve ser positiva e assume 1 se omitida. O peso opcional em kg deve ser positivo e menor que 1000, com até três casas decimais.
+- O desconto é opcional, começa em zero e aceita até 99999999,99 com até duas casas decimais. Não pode exceder a soma dos itens.
+- Cada item exige `idProduto`. A quantidade deve ser positiva e assume 1 se omitida. A unidade do catálogo vem de `GET /listar/produtos`. Em `KG`, informe o peso por item, positivo e menor que 1000 kg, com até três casas decimais. Em `UN` e `CENTO`, omita o peso e informe a quantidade de unidades ou de centos.
+- O servidor multiplica preço por quantidade e, para `KG`, também pelo peso. Arredonda cada linha para centavos e grava `valorItem` antes do desconto, ignorando valores enviados pelo navegador. Nos itens sem valor gravado, a aprovação usa o preço atual do catálogo.
 - Os limites em caracteres são 60 para `tipoMassa` e `tipoRecheio`, 80 para `tema`, 40 para `andar`, 100 para `cobertura` e 1000 para `decoracao` e `restricoes`.
 
 ### Consulta
@@ -96,7 +97,7 @@ Cada resumo contém `id`, `idCliente`, `nomeCliente`, `nomeGerente`, `dataPedido
 
 Envie apenas os campos a alterar. Campos omitidos ou nulos preservam o valor existente. O corpo deve conter ao menos um campo editável. Além dos campos do cadastro, o PATCH aceita `statusPedido`. Para mudar para retirada basta enviar `{"formaEntrega":"RETIRADA"}`. Para trocar os itens, envie a lista completa. Uma lista vazia ou com itens inválidos cancela toda a alteração. O mesmo vale para cliente ou produto inexistente.
 
-A sequência de produção é PENDENTE, CONFIRMADO, EM_PRODUCAO e PRONTO. O pedido não pode voltar a uma etapa anterior. ENTREGUE, ATENDIDO e CANCELADO encerram o fluxo de status. Somente gerente pode cancelar um pedido PENDENTE com `{"statusPedido":"CANCELADO"}`. A confirmação vincula o gerente autenticado quando falta um responsável. Para ATENDIDO, o nome do responsável preenchido também é suficiente.
+A sequência de produção é PENDENTE, CONFIRMADO, EM_PRODUCAO e PRONTO. O pedido não pode voltar a uma etapa anterior. ENTREGUE, ATENDIDO e CANCELADO tornam o pedido somente leitura. Qualquer edição desses pedidos retorna 409. Somente gerente pode cancelar um pedido PENDENTE com `{"statusPedido":"CANCELADO"}`. A confirmação vincula o gerente autenticado quando falta um responsável. Para ATENDIDO, o nome do responsável preenchido também é suficiente.
 
 ## Agenda e lembretes · RF006 e RF008
 
@@ -130,9 +131,9 @@ A gerência pode usar o Swagger para configurar a loja após aplicar os scripts 
 ```
 
 - **Prazo.** Informe horas inteiras a partir de zero. Sem configuração, o prazo é zero. O prazo vale para itens com peso ou personalização e para produtos indicados em `APP_PRODUTOS_ANTECEDENCIA` por IDs separados por vírgula. O servidor confere o prazo no cadastro, na confirmação, ao avançar diretamente de pendente para produção ou pronto, ao mudar a previsão e ao substituir itens. O instante exato do limite é aceito.
-- **Endereço.** Informe o endereço da loja em até 300 caracteres e um raio de 0,001 a 99999,999 km com até três casas decimais. Sem coordenadas da loja, a regra provisória aceita Centro, Planalto, Fátima I e São Vicente, ignorando acentos e caixa. Nesse modo o raio em km não é usado.
+- **Endereço.** Informe o endereço da loja em até 300 caracteres e um raio de 0,001 a 99999,999 km com até três casas decimais. Sem coordenadas da loja, a regra provisória exige CEP `63700-XXX` e aceita apenas Centro, Planalto, Fátima I e São Vicente, ignorando acentos e caixa. Nesse modo o raio em km não é usado.
 - **Distância.** Para habilitar o raio, configure `APP_GEOCODING_KEY` no ambiente do backend com uma chave da Google Geocoding API e reinicie o serviço. Grave latitude e longitude da loja juntas, com até seis casas decimais, nos intervalos de −90 a 90 e −180 a 180. O backend envia rua, número, bairro, CEP e país ao Google. Confirme autorização de uso dos endereços antes de ativar. A distância em linha reta inclui o limite do raio. Se faltar a chave ou o provedor falhar, a API responde 503. Se a localização for ambígua ou imprecisa, responde 422. Não há liberação automática nessas situações.
-- **Prévia.** Envie `{"rua":"Rua A","numCasa":"12","bairro":"Centro","cep":"63540-000"}` a `POST /verificar/entrega`. A resposta contém `disponivel` booleano e `mensagem`. Fora da área, a prévia retorna 200 com `false`, e o cadastro ou edição com ENTREGA retorna 409. Ofereça RETIRADA. A verificação ocorre no servidor mesmo se a prévia não for chamada.
+- **Prévia.** Envie `{"rua":"Rua A","numCasa":"12","bairro":"Centro","cep":"63700-615"}` a `POST /verificar/entrega`. A resposta contém `disponivel` booleano e `mensagem`. Fora da área, a prévia retorna 200 com `false`, e o cadastro ou edição com ENTREGA retorna 409. Ofereça RETIRADA. A verificação ocorre no servidor mesmo se a prévia não for chamada.
 - **Financeiro.** Preencha `urlPlanilhaFinanceira` com a URL HTTPS real, de até 2048 caracteres. O GET financeiro devolve `{"url":"…"}` ou 404 com `PLANILHA_INDISPONIVEL` se faltar o link. A API apenas fornece o link. Ela não cria a planilha nem concede acesso ao arquivo.
 
 ## Erros

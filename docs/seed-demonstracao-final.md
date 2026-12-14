@@ -11,18 +11,20 @@ Forneça duas senhas distintas, de 12 a 72 bytes. O PostgreSQL grava os hashes B
 
 ## Preparar uma base exclusiva de demonstração
 
-Na raiz do projeto, com o Docker Compose configurado, crie o banco local `gabicake_marco_final` e aplique os scripts de estrutura.
+Use Bash (Git Bash no Windows) na raiz do projeto, com o Docker Compose configurado. Crie o banco local `gabicake_marco_final` e aplique os scripts de estrutura.
 
 ```bash
 docker compose up -d --wait db
 docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" gabicake_marco_final'
 
-for script in db/init/0{1,3,4,5,7,8}-*.sql; do
+for script in db/init/0{1,3,4,5,7,8,9}-*.sql db/init/10-unidades.sql; do
     docker compose exec -T db sh -c '
         psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d gabicake_marco_final -f -
-    ' < "$script" || break
+    ' < "$script" || { echo "Falha em $script. Interrompa o preparo."; break; }
 done
 ```
+
+Só continue se todos os scripts terminarem sem erro. O arquivo `db/init/09-backend1.sql` cria `cliente_telefone`. O arquivo `db/init/10-unidades.sql` prepara as unidades do catálogo e o valor dos itens. A carga `db/seed/09-demonstracao-final.sql` vem depois deles. As cargas padrão 02 e 06 ficam de fora desta base exclusiva.
 
 Informe as senhas pelo terminal e execute o seed com `psql` 16 ou superior. As datas dos pedidos usam como referência o dia da primeira carga em `America/Fortaleza`.
 
@@ -47,6 +49,8 @@ Para abrir a aplicação com a base do Marco Final, suba os serviços apontando 
 ```bash
 POSTGRES_DB=gabicake_marco_final docker compose up -d --build backend frontend
 ```
+
+Aguarde a API responder com status `UP` em `http://localhost:3000/api/actuator/health` antes do login. Para voltar ao banco normal, execute `docker compose up -d --build` com o nome original do banco no arquivo `.env`. Preserve o volume.
 
 ## Roteiro de demonstração
 

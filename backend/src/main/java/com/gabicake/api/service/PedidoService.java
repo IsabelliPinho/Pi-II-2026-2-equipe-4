@@ -1,6 +1,7 @@
 package com.gabicake.api.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -164,6 +165,7 @@ public class PedidoService {
         entity.setDataPrevista(pedidoDto.getDataPrevista());
         entity.setStatusPedido("PENDENTE");
         entity.setItens(converterItens(pedidoDto.getItens()));
+        conferirSubtotal(entity);
         regras.validarPrazo(entity, agora);
         aplicarEntrega(entity, pedidoDto);
         return converterParaModelo(pedidoRepository.saveAndFlush(entity));
@@ -194,7 +196,16 @@ public class PedidoService {
                     itemEntity.setQuantidade(dtoItem.getQuantidade());
                     itemEntity.setTipoMassa(textoOpcional(dtoItem.getTipoMassa(), "tipoMassa", 60));
                     itemEntity.setTema(textoOpcional(dtoItem.getTema(), "tema", 80));
+                    boolean porKg = "KG".equals(produto.getUnidade());
+                    if (porKg && dtoItem.getPeso() == null) {
+                        throw ApiException.validacao("Informe o peso em kg de " + produto.getNome() + ".");
+                    }
+                    if (!porKg && dtoItem.getPeso() != null) {
+                        throw ApiException.validacao("Informe apenas a quantidade para " + produto.getNome() + ".");
+                    }
                     itemEntity.setPeso(dtoItem.getPeso());
+                    // O preço e a unidade vêm do catálogo, nunca do corpo da requisição.
+                    itemEntity.setValorItem(valorDaLinha(itemEntity));
                     itemEntity.setTipoRecheio(textoOpcional(dtoItem.getTipoRecheio(), "tipoRecheio", 60));
 
                     itemEntity.setAndar(textoOpcional(dtoItem.getAndar(), "andar", 40));
@@ -222,10 +233,14 @@ public class PedidoService {
             throw ApiException.validacao("Os dados da alteração são obrigatórios.");
         }
 
-        PedidoEntity existente = pedidoRepository.findById(idDePedido(id))
+        PedidoEntity existente = pedidoRepository.buscarParaAtualizar(idDePedido(id))
                 .orElseThrow(
                         () -> ApiException.naoEncontrado("Pedido não encontrado.")
                 );
+
+        if (STATUS_FINAIS.contains(existente.getStatusPedido())) {
+            throw ApiException.conflito("Pedido encerrado. Os dados estão disponíveis apenas para consulta.");
+        }
 
         boolean enderecoInformado = alteracoes.getFormaEntrega() != null || alteracoes.getEntregaRua() != null
                 || alteracoes.getEntregaNumCasa() != null || alteracoes.getEntregaBairro() != null
@@ -245,6 +260,10 @@ public class PedidoService {
         if (alteracoes.getDesconto() != null) {
             validarDesconto(alteracoes.getDesconto());
             existente.setDesconto(alteracoes.getDesconto());
+        }
+
+        if (alteracoes.getItens() != null || alteracoes.getDesconto() != null) {
+            conferirSubtotal(existente);
         }
 
         boolean confirmando = false;
@@ -462,6 +481,26 @@ public class PedidoService {
         return id.intValue();
     }
 
+    private static BigDecimal valorDaLinha(ItemPedidoEntity item) {
+        if (item.getValorItem() != null) return item.getValorItem();
+        ProdutoEntity produto = item.getProduto();
+        BigDecimal valor = produto.getPreco().multiply(BigDecimal.valueOf(item.getQuantidade()));
+        // Para pedidos antigos sem peso registrado, considerar uma unidade de preço por item.
+        if ("KG".equals(produto.getUnidade()) && item.getPeso() != null) {
+            valor = valor.multiply(item.getPeso());
+        }
+        return valor.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static void conferirSubtotal(PedidoEntity pedido) {
+        BigDecimal subtotal = pedido.getItens().stream()
+                .map(PedidoService::valorDaLinha)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (pedido.getDesconto().compareTo(subtotal) > 0) {
+            throw ApiException.validacao("O desconto não pode ser maior que o subtotal.");
+        }
+    }
+
     private void validarDesconto(BigDecimal desconto) {
         if (desconto == null
                 || desconto.signum() < 0
@@ -504,6 +543,7 @@ public class PedidoService {
                             );
                         }
 
+                        item.setValorItem(ie.getValorItem());
                         item.setQuantidade(ie.getQuantidade());
                         item.setTipoMassa(ie.getTipoMassa());
                         item.setTema(ie.getTema());

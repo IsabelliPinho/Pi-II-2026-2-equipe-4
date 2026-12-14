@@ -59,7 +59,9 @@ public class RegrasPedido {
         if (loja == null || loja.getLatitude() == null) {
             String nome = Normalizer.normalize(bairro, Normalizer.Form.NFD)
                     .replaceAll("\\p{M}+", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
-            return BAIRROS.contains(nome);
+            // Sem geocodificação, restringir a área à faixa local e aos bairros da loja.
+            // Um bairro homônimo em outro CEP não comprova cobertura.
+            return cep.matches("63700-[0-9]{3}") && BAIRROS.contains(nome.trim());
         }
         var destino = geocodificador.localizar(rua, numero, bairro, cep);
         double distancia = distanciaKm(loja.getLatitude().doubleValue(), loja.getLongitude().doubleValue(), destino);

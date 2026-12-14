@@ -405,3 +405,50 @@ body {
         padding: 0 8px;
     }
 }
+
+
+.pedido-card .estrutura-bolo,
+.pedido-card .acabamento-bolo {
+    min-width: 0;
+}
+
+.pedido-card .campo-pedido {
+    gap: 8px;
+}
+
+.pedido-card .campo-pedido select,
+.pedido-card #quantidade {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 6px;
+    color: #5b292b;
+    font-size: 13px;
+    border: 1px solid #9b6c70;
+    border-radius: 7px;
+}
+
+.pedido-card .campo-pedido:has(#produto) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.pedido-card #produto {
+    width: 100%;
+}
+
+.pedido-card .campo-textarea textarea {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    border-radius: 7px;
+}
+
+.pedido-card {
+    padding-bottom: 104px;
+}
+
+.pedido-card :is(input, textarea, select):focus-visible {
+    outline: 2px solid #5b292b;
+    outline-offset: 2px;
+}

@@ -20,11 +20,17 @@ public class Produto {
     private Long id;
     private String nome;
     private BigDecimal preco;
+    private String unidade;
+
+    public String getUnidade() {
+        return unidade;
+    }
 
     public Produto() {
     }
 
-    public Produto(Long id, String nome, BigDecimal preco) {
+    public Produto(Long id, String nome, BigDecimal preco, String unidade) {
+        this.unidade = unidade;
         this.id = id;
         this.nome = nome;
         this.preco = preco;

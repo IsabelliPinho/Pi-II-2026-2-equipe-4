@@ -576,7 +576,7 @@ function Pendentes({ retorno, abrirDetalhe, abrirAprovar }) {
 
                         <button
                             className="pendentes-botao"
-                            disabled={!detalhe}
+                            disabled={!detalhe || !estaPendente(detalhe.statusPedido)}
                             onClick={() =>
                                 abrirDetalhe?.(selecionadoId, { dataSelecionada })
                             }

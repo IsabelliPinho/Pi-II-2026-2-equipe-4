@@ -19,6 +19,16 @@ public class ItemPedido {
     private String tipoMassa;
     private String tema;
     private BigDecimal peso;
+
+    private BigDecimal valorItem;
+
+    public BigDecimal getValorItem() {
+        return valorItem;
+    }
+
+    public void setValorItem(BigDecimal valorItem) {
+        this.valorItem = valorItem;
+    }
     private String tipoRecheio;
     private String andar;
     private String cobertura;

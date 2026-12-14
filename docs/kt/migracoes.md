@@ -15,6 +15,11 @@ O projeto versiona o esquema em arquivos SQL numerados em `db/init/`. O Docker C
 | [07-requisitos-essenciais.sql](../../db/init/07-requisitos-essenciais.sql) | Ajusta pedidos e autenticação. Cria a configuração de loja e as sessões. |
 | [08-unicidade-cadastros.sql](../../db/init/08-unicidade-cadastros.sql) | Define a unicidade normalizada para clientes, gerentes e produtos. |
 | [09-backend1.sql](../../db/init/09-backend1.sql) | Adiciona telefones e personalizações, completa vínculos de gerentes e valida os status e o link financeiro. |
+| [10-unidades.sql](../../db/init/10-unidades.sql) | Define a unidade de venda e armazena o valor de cada novo item de pedido. |
+
+Na migração 10, os nomes que começam com Bolo, Torta ou Naked Cake passam a usar `KG`. Nomes iniciados por Cento usam `CENTO`. Os demais usam `UN`. A classificação só ocorre na migração de registros sem unidade. Confira o catálogo com `SELECT id, nome, preco, unidade FROM produto ORDER BY id`, especialmente se a loja adicionou itens próprios. Para produtos novos, informe a unidade na inclusão. O padrão é `UN`.
+
+Os pedidos anteriores preservam os dados originais. Quando falta o valor gravado, a aprovação calcula uma estimativa com o catálogo atual. Para produtos vendidos por quilo sem peso registrado, considera 1 kg por item.
 
 ## Atualizar uma base local
 
@@ -22,7 +27,7 @@ A rotina [atualizar-banco.sh](../../scripts/atualizar-banco.sh) roda dentro do D
 
 ### 1. Conferir o destino
 
-O [guia de instalação](subir-do-zero.md) explica como conferir o volume, o nome e o usuário. Um volume vazio recebe os scripts 01 a 09 na primeira inicialização do serviço `db`. Em volume existente, o PostgreSQL mantém os dados e não reaplica os arquivos de `db/init`.
+O [guia de instalação](subir-do-zero.md) explica como conferir o volume, o nome e o usuário. Um volume vazio recebe os scripts 01 a 10 na primeira inicialização do serviço `db`. Em volume existente, o PostgreSQL mantém os dados e não reaplica os arquivos de `db/init`.
 
 ```sh
 docker compose up -d --wait db
@@ -34,12 +39,13 @@ Esse modo consulta os catálogos sem executar migrações. O comando sem argumen
 | Situação | Resultado esperado |
 |---|---|
 | Banco anterior à 07 ou sem os objetos básicos | A rotina para. Confirme o destino e planeje a recuperação da base antes de tentar novamente. |
-| Versão 07 | Pendentes 08 e 09 |
-| Versão 08 | Pendente 09 |
-| Versão 09 completa | Nenhuma migração nem novo backup |
+| Versão 07 | Pendentes 08, 09 e 10 |
+| Versão 08 | Pendentes 09 e 10 |
+| Versão 09 | Pendente 10 |
+| Versão 10 completa | Nenhuma migração nem novo backup |
 | Falha de autenticação ou nome incorreto | A conexão TCP falha. Confira o `.env` e os nomes disponíveis. |
 
-A rotina verifica tabelas e colunas da 07, os três índices únicos da 08 e os principais objetos da 09, incluindo os gatilhos e a tabela `cliente_telefone`. A verificação não substitui uma auditoria de tipos, dados e restrições. Use-a apenas nas bases locais deste projeto.
+A rotina verifica tabelas e colunas da 07, os três índices únicos da 08 e os principais objetos da 09, incluindo os gatilhos e a tabela `cliente_telefone`. Também verifica a coluna de unidade, sua restrição e a coluna de valor dos itens na 10. A verificação não substitui uma auditoria de tipos, dados e restrições. Use-a apenas nas bases locais deste projeto.
 
 ### 2. Proteger os dados e aplicar
 
@@ -63,7 +69,7 @@ No Linux, para gerar cópias com o proprietário do usuário local, crie a pasta
 
 A rotina recusa outras conexões de clientes à base. Antes de alterar o esquema, cria um arquivo `.dump` com `pg_dump`, lê o arquivo por inteiro com `pg_restore` e registra um SHA-256. Se a cópia falhar, nenhuma migração começa. Guarde o backup e seu `.sha256` em local privado. Eles não entram na rotação dos backups SQL.
 
-Após **Banco atualizado até a migração 09**, execute
+Após **Banco atualizado até a migração 10**, execute
 
 ```sh
 docker compose up -d --build
@@ -118,7 +124,7 @@ WHERE p.nome = 'GERENTE' AND u.gerente_id IS NULL;
 
 ## Testar em uma base isolada
 
-Execute os testes em uma base de teste com as migrações 01 a 09 e os dados de demonstração. A suíte SQL encerra as alterações de teste com `ROLLBACK`. Sequências de identidade podem avançar.
+Execute os testes em uma base de teste com as migrações 01 a 10 e os dados de demonstração. A suíte SQL encerra as alterações de teste com `ROLLBACK`. Sequências de identidade podem avançar.
 
 ```bash
 docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/testes/testes-backend1.sql

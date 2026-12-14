@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "../styles/EditarPedido.css";
+import { estaPendente } from "../utils/Pedidos";
 import {atualizarPedido, buscarPedido } from "../services/api";
 
 function hojeIso() {
@@ -17,6 +18,7 @@ function formatarCep(valor){
 //RF004: altera data, horario, forma de entrega e endereço de um pedido ja registrado
 function EditarPedido({idPedido, voltar}){
     const [carregando, setCarregando] = useState(Boolean(idPedido));
+    const [encerrado, setEncerrado] = useState(false);
     const [salvando, setSalvando] = useState(false);
     const [erro, setErro] = useState("");
     const [sucesso, setSucesso] = useState("");
@@ -36,6 +38,7 @@ function EditarPedido({idPedido, voltar}){
         setCarregando(true);
         buscarPedido(idPedido)
             .then((ped) => {
+                setEncerrado(!estaPendente(ped.statusPedido));
                 const dia = ped.dataPrevista?.slice(0, 10) ?? "";
                 setDataOriginal(dia);
                 setData(dia);
@@ -52,7 +55,7 @@ function EditarPedido({idPedido, voltar}){
 
     async function salvar(evento) {
         evento.preventDefault();
-        if (salvando) return;
+        if (salvando || encerrado) return;
 
         setErro("");
         setSucesso("");
@@ -116,7 +119,14 @@ function EditarPedido({idPedido, voltar}){
 
             {carregando && <p className="editar-aviso">Carregando...</p>}
 
-            {idPedido && !carregando && (
+            {idPedido && !carregando && encerrado && (
+                <div className="editar-aviso">
+                    <p>Pedido encerrado. Apenas consulta.</p>
+                    <button type="button" className="editar-voltar" onClick={voltar}>Voltar</button>
+                </div>
+            )}
+
+            {idPedido && !carregando && !encerrado && (
                 <form className="editar-card" onSubmit={salvar}>
                     <div className="editar-linha">
                         <label className="editar-campo">

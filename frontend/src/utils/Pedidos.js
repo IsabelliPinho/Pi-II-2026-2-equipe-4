@@ -81,15 +81,28 @@ export function agoraNaLoja() {
 export const moeda = (centavos) =>
     (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-// No cadastro o preço vem do carrinho. Na aprovação vem do catálogo.
+// Valores em centavos. Itens já gravados preservam o valor calculado pela API.
+export function valorDaLinha(item, produtos) {
+    if (item.valorItem != null) return Math.round(Number(item.valorItem) * 100);
+    const produto = produtos ? produtos[item.idProduto] : item;
+    if (produto?.preco == null || !["KG", "UN", "CENTO"].includes(produto.unidade)) return NaN;
+    const centavos = Math.round(Number(produto.preco) * 100);
+    const quantidade = Number(item.quantidade ?? 1);
+    // Pedidos antigos sem peso registrado usam uma unidade de preço por item.
+    const gramas = produto.unidade === "KG" ? Math.round(Number(item.peso ?? 1) * 1000) : 1000;
+    if (!Number.isInteger(quantidade) || quantidade < 1 || gramas < 1) return NaN;
+    const valor = centavos * quantidade * gramas;
+    return Number.isSafeInteger(valor) ? Math.round(valor / 1000) : NaN;
+}
+
 export function calcularValores(itens, desconto, produtos) {
     let subtotal = 0;
     for (const item of itens) {
-        const preco = produtos ? produtos[item.idProduto]?.preco : item.preco;
-        if (preco == null || !Number.isFinite(Number(preco))) {
-            return { erro: "Preço indisponível. Confira o catálogo antes de continuar." };
+        const linha = valorDaLinha(item, produtos);
+        if (!Number.isSafeInteger(linha) || linha < 0 || !Number.isSafeInteger(subtotal + linha)) {
+            return { erro: "Valor indisponível. Confira o preço e a quantidade dos itens." };
         }
-        subtotal += Math.round(Number(preco) * 100) * (item.quantidade ?? 1);
+        subtotal += linha;
     }
 
     const valor = String(desconto ?? "").trim() || "0";

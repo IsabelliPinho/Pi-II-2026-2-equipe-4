@@ -39,7 +39,8 @@ public class ProdutoService {
                 .map(p -> new Produto(
                     p.getId().longValue(), 
                     p.getNome(), 
-                    p.getPreco()
+                    p.getPreco(),
+                    p.getUnidade()
                 ))
                 .toList();
     }

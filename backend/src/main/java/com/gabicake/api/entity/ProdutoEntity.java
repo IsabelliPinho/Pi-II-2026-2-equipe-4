@@ -23,6 +23,13 @@ public class ProdutoEntity {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal preco;
 
+    @Column(nullable = false, length = 5)
+    private String unidade;
+
+    public String getUnidade() {
+        return unidade;
+    }
+
     protected ProdutoEntity() {
     }
 
