@@ -1,214 +1,125 @@
 import { useState } from "react";
+import { cadastrarUsuario } from "../services/api";
 import "../styles/Cadastro.css";
 
-function Cadastro({ voltarLogin }) {
-    const [senhaVisivel, setSenhaVisivel] = useState(false);
-    const [repetirSenhaVisivel, setRepetirSenhaVisivel] = useState(false);
+function CampoSenha({ nome, rotulo, confirmar = false }) {
+    const [visivel, setVisivel] = useState(false);
 
     return (
-        <div className="cadastro-container">
-
-            <div className="cadastro-card">
-
-                {/* CAMPO NOME */}
-                <div className="campo-cadastro">
-
-                    <span className="icone-cadastro">
-                        <svg
-                            width="22"
-                            height="22"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                        >
-                            <circle
-                                cx="12"
-                                cy="8"
-                                r="4"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                            />
-
-                            <path
-                                d="M4 21C4 16.8 7.6 14 12 14C16.4 14 20 16.8 20 21"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                    </span>
-
-                    <input
-                        type="text"
-                        placeholder="Nome"
-                    />
-
-                </div>
-
-
-                {/* CAMPO E-MAIL */}
-                <div className="campo-cadastro">
-
-                    <span className="icone-cadastro">
-                        <svg
-                            width="22"
-                            height="22"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                        >
-                            <rect
-                                x="3"
-                                y="5"
-                                width="18"
-                                height="14"
-                                rx="2"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                            />
-
-                            <path
-                                d="M4 7L12 13L20 7"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        </svg>
-                    </span>
-
-                    <input
-                        type="email"
-                        placeholder="E-mail"
-                    />
-
-                </div>
-
-
-                {/* CAMPO SENHA */}
-                <div className="campo-cadastro">
-
-                    <span className="icone-cadastro">
-                        <svg
-                            width="22"
-                            height="22"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                        >
-                            <rect
-                                x="5"
-                                y="10"
-                                width="14"
-                                height="11"
-                                rx="2"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                            />
-
-                            <path
-                                d="M8 10V7C8 4.8 9.8 3 12 3C14.2 3 16 4.8 16 7V10"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                    </span>
-
-                    <input
-                        type={senhaVisivel ? "text" : "password"}
-                        placeholder="Senha"
-                    />
-
-                </div>
-
-
-                {/* REPETIR SENHA */}
-                <div className="campo-cadastro">
-
-                    <span className="icone-cadastro">
-                        <svg
-                            width="22"
-                            height="22"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                        >
-                            <rect
-                                x="5"
-                                y="10"
-                                width="14"
-                                height="11"
-                                rx="2"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                            />
-
-                            <path
-                                d="M8 10V7C8 4.8 9.8 3 12 3C14.2 3 16 4.8 16 7V10"
-                                stroke="#5B292B"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                    </span>
-
-                    <input
-                        type={
-                            repetirSenhaVisivel
-                                ? "text"
-                                : "password"
-                        }
-                        placeholder="Repita a Senha"
-                    />
-
-                    <button
-                        type="button"
-                        className="olho-cadastro"
-                        onClick={() =>
-                            setRepetirSenhaVisivel(
-                                !repetirSenhaVisivel
-                            )
-                        }
-                    >
-                        <svg
-                            width="22"
-                            height="22"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                        >
-                            <path
-                                d="M2 12C2 12 5.5 5 12 5C18.5 5 22 12 22 12C22 12 18.5 19 12 19C5.5 19 2 12 2 12Z"
-                                stroke="#B77C89"
-                                strokeWidth="1.6"
-                            />
-
-                            <circle
-                                cx="12"
-                                cy="12"
-                                r="3"
-                                stroke="#B77C89"
-                                strokeWidth="1.6"
-                            />
-                        </svg>
-                    </button>
-
-                </div>
-
-
-                {/* BOTÃO CADASTRAR */}
-                <button className="botao-cadastrar">
-                    Cadastrar
-                </button>
-
-
-                {/* VOLTAR */}
+        <div>
+            <label htmlFor={nome}>{rotulo}</label>
+            <div className="cadastro-senha">
+                <input
+                    id={nome}
+                    name={nome}
+                    type={visivel ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder={confirmar ? "Repita a senha" : "Mínimo de 8 caracteres"}
+                    required
+                />
                 <button
-                    className="voltar-login"
-                    onClick={voltarLogin}
+                    type="button"
+                    aria-label={`${visivel ? "Ocultar" : "Mostrar"} ${rotulo.toLowerCase()}`}
+                    onClick={() => setVisivel(!visivel)}
                 >
-                    Já possui cadastro? Entrar
+                    {visivel ? "Ocultar" : "Mostrar"}
                 </button>
-
             </div>
-
         </div>
+    );
+}
+
+function Cadastro({ voltar, sair }) {
+    const [erro, setErro] = useState("");
+    const [enviando, setEnviando] = useState(false);
+    const [criado, setCriado] = useState(null);
+
+    async function cadastrar(evento) {
+        evento.preventDefault();
+        if (enviando) return;
+
+        const dados = new FormData(evento.currentTarget);
+        const nome = dados.get("nome").trim();
+        const login = dados.get("login").trim().toLowerCase();
+        const senha = dados.get("senha");
+        const perfil = dados.get("perfil");
+
+        if (!nome) return setErro("Informe o nome da pessoa.");
+        if (!/^[a-z0-9._-]{3,60}$/.test(login)) {
+            return setErro("Use de 3 a 60 caracteres no usuário. São aceitos letras sem acento, números, ponto, hífen e sublinhado.");
+        }
+        if (!senha.trim() || senha.length < 8) {
+            return setErro("A senha deve ter pelo menos 8 caracteres e não pode conter apenas espaços.");
+        }
+        if (new TextEncoder().encode(senha).length > 72) {
+            return setErro("A senha ultrapassa 72 bytes. Use uma senha mais curta.");
+        }
+        if (senha !== dados.get("confirmacao")) {
+            return setErro("As senhas não coincidem.");
+        }
+
+        setErro("");
+        setEnviando(true);
+        try {
+            const usuario = await cadastrarUsuario({ nome, login, senha, perfil });
+            setCriado(usuario.login);
+        } catch (e) {
+            setErro(e.message || "Não foi possível criar a conta. Tente novamente.");
+        } finally {
+            setEnviando(false);
+        }
+    }
+
+    return (
+        <main className="cadastro-container">
+            <section className="cadastro-card" aria-labelledby="cadastro-titulo">
+                <h1 id="cadastro-titulo">{criado ? "Conta criada" : "Criar conta"}</h1>
+                {criado ? (
+                    <>
+                        <p role="status">
+                            O usuário <strong>{criado}</strong> já pode entrar no sistema.
+                            Sua sessão de gerente continua aberta.
+                        </p>
+                        <button type="button" className="cadastro-enviar" onClick={sair}>
+                            Sair e ir para o login
+                        </button>
+                        <button type="button" className="cadastro-link" onClick={() => setCriado(null)}>
+                            Cadastrar outra conta
+                        </button>
+                    </>
+                ) : (
+                    <form onSubmit={cadastrar} onChange={() => setErro("")}>
+                        <fieldset disabled={enviando}>
+                            <label>
+                                Nome completo
+                                <input name="nome" autoComplete="off" maxLength={120} required />
+                            </label>
+                            <label>
+                                Usuário
+                                <input name="login" autoComplete="off" placeholder="Ex. ana.silva"
+                                    autoCapitalize="none" spellCheck={false} maxLength={60} required />
+                            </label>
+                            <label>
+                                Perfil de acesso
+                                <select name="perfil" defaultValue="FUNCIONARIO">
+                                    <option value="FUNCIONARIO">Funcionário</option>
+                                    <option value="GERENTE">Gerente</option>
+                                </select>
+                            </label>
+                            <CampoSenha nome="senha" rotulo="Senha" />
+                            <CampoSenha nome="confirmacao" rotulo="Confirmação de senha" confirmar />
+                            {erro && <p className="cadastro-erro" role="alert">{erro}</p>}
+                            <button type="submit" className="cadastro-enviar">
+                                {enviando ? "Cadastrando..." : "Cadastrar"}
+                            </button>
+                        </fieldset>
+                    </form>
+                )}
+                <button type="button" className="cadastro-link" disabled={enviando} onClick={voltar}>
+                    Voltar ao painel
+                </button>
+            </section>
+        </main>
     );
 }
 

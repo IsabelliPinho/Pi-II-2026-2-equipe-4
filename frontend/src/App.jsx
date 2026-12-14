@@ -54,7 +54,7 @@ function App() {
     // Impede acesso a telas não permitidas para o perfil.
     useEffect(() => {
         if (!estaAutenticado()) {
-            if (tela !== "login" && tela !== "cadastro") {
+            if (tela !== "login") {
                 setTela("login");
             }
 
@@ -103,10 +103,15 @@ function App() {
     }
 
     // Direciona o usuário conforme seu perfil.
-    function entrar(sessao) {
+    async function entrar(sessao, paraCadastro = false) {
+        if (paraCadastro && !podeAcessarTela(sessao.perfil, "cadastro")) {
+            await sair();
+            throw new Error("Apenas a gerência pode criar contas. Volte ao login para acessar o painel.");
+        }
+
         setAvisoLogin("");
         setCarrinho([]);
-        setTela(obterTelaInicial(sessao?.perfil));
+        setTela(paraCadastro ? "cadastro" : obterTelaInicial(sessao.perfil));
     }
 
     // Guardamos só o contexto da lista. Ao voltar, os dados são consultados novamente.
@@ -188,15 +193,6 @@ function App() {
 
     function renderTela() {
 
-        // Cadastro.
-        if (telaAtual === "cadastro") {
-            return (
-                <Cadastro
-                    voltarLogin={() => setTela("login")}
-                />
-            );
-        }
-
         // Login.
         if (
             telaAtual === "login" ||
@@ -206,9 +202,12 @@ function App() {
                 <Login
                     aviso={avisoLogin}
                     entrar={entrar}
-                    irCadastro={() => setTela("cadastro")}
                 />
             );
+        }
+
+        if (telaAtual === "cadastro") {
+            return <Cadastro voltar={() => setTela("dashboard")} sair={sair} />;
         }
 
         // Novo Pedido.
@@ -441,6 +440,7 @@ function App() {
     return (
         <>
             <BarraNavegacao
+                abrirCadastro={() => setTela("cadastro")}
                 abrirCarrinho={() => setTela("carrinho")}
                 quantidadeCarrinho={carrinho.length}
                 telaAtiva={

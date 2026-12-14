@@ -1,5 +1,6 @@
 const PERMISSOES = {
     GERENTE: [
+        "cadastro",
         "dashboard",
         "pedido",
         "carrinho",
@@ -40,7 +41,7 @@ const PERMISSOES = {
 };
 
 // Telas que podem ser acessadas sem autenticação
-const TELAS_PUBLICAS = ["login", "cadastro"];
+const TELAS_PUBLICAS = ["login"];
 
 // Telas que exibem a barra de navegação administrativa
 const TELAS_COM_BARRA = [

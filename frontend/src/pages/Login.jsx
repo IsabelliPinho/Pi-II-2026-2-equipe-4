@@ -4,7 +4,8 @@ import { login } from "../services/api";
 import { salvarSessao } from "../services/auth";
 import "../styles/Login.css";
 
-function Login({ entrar, aviso, irCadastro }) {
+function Login({ entrar, aviso }) {
+    const [paraCadastro, setParaCadastro] = useState(false);
     const [usuario, setUsuario] = useState("");
     const [senha, setSenha] = useState("");
     const [senhaVisivel, setSenhaVisivel] = useState(false);
@@ -39,7 +40,7 @@ function Login({ entrar, aviso, irCadastro }) {
         try {
             const sessao = await login(usuario.trim(), senha);
             salvarSessao(sessao);
-            entrar(sessao);
+            await entrar(sessao, paraCadastro);
         } catch (err) {
             setErro(err.message || "Usuário ou senha inválidos.");
         } finally {
@@ -93,10 +94,19 @@ function Login({ entrar, aviso, irCadastro }) {
     return (
         <div className="login-container">
             <form className="login-card" onSubmit={enviarLogin}>
-                <div className="usuario-icon">
-                    <div className="cabeca"></div>
-                    <div className="corpo"></div>
-                </div>
+                {paraCadastro ? (
+                    <>
+                        <h2 className="login-titulo">Criar conta</h2>
+                        <p className="login-aviso" role="status">
+                            Entre com seu usuário e senha de gerente para cadastrar alguém da equipe.
+                        </p>
+                    </>
+                ) : (
+                    <div className="usuario-icon">
+                        <div className="cabeca"></div>
+                        <div className="corpo"></div>
+                    </div>
+                )}
 
                 <div className="campo">
                     <span className="icone">
@@ -178,6 +188,7 @@ function Login({ entrar, aviso, irCadastro }) {
                     <button
                         type="button"
                         className="link-cadastro"
+                        disabled={carregando}
                         onClick={abrirRecuperacao}
                     >
                         Esqueceu a senha?
@@ -186,9 +197,15 @@ function Login({ entrar, aviso, irCadastro }) {
                     <button
                         type="button"
                         className="link-cadastro"
-                        onClick={irCadastro}
+                        disabled={carregando}
+                        onClick={() => {
+                            setParaCadastro(!paraCadastro);
+                            setSenha("");
+                            setSenhaVisivel(false);
+                            setErro("");
+                        }}
                     >
-                        Criar conta
+                        {paraCadastro ? "Voltar ao login" : "Criar conta"}
                     </button>
                 </div>
 
@@ -197,7 +214,7 @@ function Login({ entrar, aviso, irCadastro }) {
                     className="botao-entrar"
                     disabled={carregando}
                 >
-                    {carregando ? "ENTRANDO..." : "ENTRAR"}
+                    {carregando ? "ENTRANDO..." : paraCadastro ? "CONTINUAR" : "ENTRAR"}
                 </button>
             </form>
         </div>

@@ -11,7 +11,8 @@ const ITENS = [
     { tela: "consultarPedido", rotulo: "Consultar Pedido", acao: "abrirConsultarPedido" },
     { tela: "pendentes", rotulo: "Pendentes", acao: "abrirPendentes" },
     { tela: "financeiro", rotulo: "Controle Financeiro", acao: "abrirFinanceiro" },
-    { tela: "clientes", rotulo: "Clientes", acao: "abrirClientes" }
+    { tela: "clientes", rotulo: "Clientes", acao: "abrirClientes" },
+    { tela: "cadastro", rotulo: "Criar conta", acao: "abrirCadastro" }
 ];
 
 // Barra fixa no topo, compartilhada pelas telas do painel

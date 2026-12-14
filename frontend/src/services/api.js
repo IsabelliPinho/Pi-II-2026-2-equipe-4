@@ -74,6 +74,13 @@ export const login = (usuario, senha) =>
         })
     });
 
+// POST /usuarios/cadastro — requer sessão de gerente
+export const cadastrarUsuario = ({ nome, login, senha, perfil }) =>
+    request("/usuarios/cadastro", {
+        method: "POST",
+        body: JSON.stringify({ nome, login, senha, perfil })
+    });
+
 /* =========================================================
    RECUPERAÇÃO DE SENHA
 ========================================================= */
