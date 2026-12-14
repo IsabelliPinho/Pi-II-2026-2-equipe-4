@@ -5,6 +5,7 @@ import "../styles/ConsultarPedido.css";
 import {
     atualizarPedido,
     buscarClientes,
+    buscarPedido,
     consultarPedidos
 } from "../services/api";
 
@@ -45,12 +46,14 @@ function ConsultarPedido({
 
     const [aCancelar, setACancelar] = useState(null);
     const [cancelando, setCancelando] = useState(false);
+    const [erroCancelamento, setErroCancelamento] = useState("");
 
     const [aviso, setAviso] = useState("");
 
     // RF003: consulta pedidos por período.
     async function buscar(de = inicio, ate = fim) {
         setErro("");
+        setErroCancelamento("");
         setAviso("");
 
         if (de && ate && de > ate) {
@@ -127,52 +130,54 @@ function ConsultarPedido({
         };
     }, []);
 
-    // RF009: cancela somente pedidos com status PENDENTE.
+    // RF009: a lista de pedidos em aberto também inclui etapas que não permitem cancelamento.
+    function podeCancelar(pedido) {
+        return pedido.statusPedido === "PENDENTE" && podeCancelarPedido(obterPerfil());
+    }
+
+    function atualizarStatusNaLista(id, statusPedido) {
+        setPedidos((anteriores) =>
+            anteriores.map((pedido) =>
+                pedido.id === id ? { ...pedido, statusPedido } : pedido
+            )
+        );
+    }
+
     async function confirmarCancelamento() {
-        if (!aCancelar) return;
+        if (!aCancelar || cancelando) return;
 
-        if (aCancelar.statusPedido !== "PENDENTE") {
-            setErro(
-                "Somente pedidos pendentes podem ser cancelados."
-            );
-
+        if (!podeCancelar(aCancelar)) {
+            setErroCancelamento("Apenas a gerente pode cancelar pedidos com status Pendente.");
             setACancelar(null);
             return;
         }
 
+        const { id } = aCancelar;
+        const numero = String(id).padStart(3, "0");
         setCancelando(true);
         setAviso("");
-        setErro("");
+        setErroCancelamento("");
 
         try {
-            await atualizarPedido(aCancelar.id, {
-                statusPedido: "CANCELADO"
-            });
-
-            setPedidos((anteriores) =>
-                anteriores.map((pedido) =>
-                    pedido.id === aCancelar.id
-                        ? {
-                            ...pedido,
-                            statusPedido: "CANCELADO"
-                        }
-                        : pedido
-                )
-            );
-
-            setAviso(
-                `Pedido #${String(aCancelar.id).padStart(3, "0")} cancelado com sucesso.`
-            );
-
-            setACancelar(null);
-
+            await atualizarPedido(id, { statusPedido: "CANCELADO" });
+            atualizarStatusNaLista(id, "CANCELADO");
+            setAviso(`Pedido #${numero} cancelado com sucesso.`);
         } catch (e) {
-            setErro(
-                e.message ||
-                "Não foi possível cancelar o pedido."
-            );
+            let mensagem = e.message || "Não foi possível cancelar o pedido.";
 
+            // Outro usuário pode ter confirmado o pedido enquanto a janela estava aberta.
+            if (e.status === 409) {
+                try {
+                    const atual = await buscarPedido(id);
+                    atualizarStatusNaLista(id, atual.statusPedido);
+                } catch {
+                    mensagem += " Faça uma nova busca para conferir o status atual.";
+                }
+            }
+
+            setErroCancelamento(`Pedido #${numero} — ${mensagem}`);
         } finally {
+            setACancelar(null);
             setCancelando(false);
         }
     }
@@ -344,6 +349,12 @@ function ConsultarPedido({
                     </p>
                 )}
 
+                {erroCancelamento && (
+                    <p className="pedido-estado" role="alert">
+                        {erroCancelamento}
+                    </p>
+                )}
+
                 {erro && (
                     <div
                         className="pedido-estado"
@@ -470,15 +481,17 @@ function ConsultarPedido({
                                         👁
                                     </button>
 
-
-                {estaPendente(pedido.statusPedido) && podeCancelarPedido(obterPerfil()) && (
+                                    {podeCancelar(pedido) && (
                                         <button
                                             type="button"
                                             className="botao-excluir"
                                             title="Cancelar pedido"
-                                            onClick={() =>
-                                                setACancelar(pedido)
-                                            }
+                                            aria-label={`Cancelar pedido #${String(pedido.id).padStart(3, "0")}`}
+                                            onClick={() => {
+                                                setAviso("");
+                                                setErroCancelamento("");
+                                                setACancelar(pedido);
+                                            }}
                                         >
                                             🗑
                                         </button>
