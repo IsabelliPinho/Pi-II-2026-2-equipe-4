@@ -38,11 +38,15 @@ import BarraNavegacao from "./components/BarraNavegacao";
 
 function App() {
     // Sempre inicia na tela de login.
-    const [tela, setTela] = useState("login");
+    const [navegacao, navegar] = useState({ tela: "login" });
+    const { tela, origem, retorno, idPedidoAberto } = navegacao;
+
+    function setTela(destino) {
+        navegar({ tela: destino });
+    }
 
     const [avisoLogin, setAvisoLogin] = useState("");
     const [carrinho, setCarrinho] = useState([]);
-    const [idPedidoAberto, setIdPedidoAberto] = useState(null);
     const [pedidoCriado, setPedidoCriado] = useState(null);
 
     const perfil = obterPerfil();
@@ -105,14 +109,27 @@ function App() {
         setTela(obterTelaInicial(sessao?.perfil));
     }
 
-    function abrirAprovar(id) {
-        setIdPedidoAberto(id);
-        setTela("aprovarPedido");
+    // Guardamos só o contexto da lista. Ao voltar, os dados são consultados novamente.
+    function abrirPedido(destino, id, contexto = {}) {
+        if (!id || !podeAcessarTela(obterPerfil(), destino)) return;
+
+        navegar({
+            tela: destino,
+            idPedidoAberto: id,
+            origem: { tela: telaAtual, retorno: { ...contexto, id } }
+        });
     }
 
-    function abrirDetalhe(id) {
-        setIdPedidoAberto(id);
-        setTela("detalhePedido");
+    function abrirAprovar(id, contexto) {
+        abrirPedido("aprovarPedido", id, contexto);
+    }
+
+    function abrirDetalhe(id, contexto) {
+        abrirPedido("detalhePedido", id, contexto);
+    }
+
+    function voltarDaFicha() {
+        navegar(origem ?? { tela: obterTelaInicial(obterPerfil()) });
     }
 
     async function finalizarPedido(clienteCadastrado, entrega) {
@@ -278,6 +295,7 @@ function App() {
         if (telaAtual === "dashboard") {
             return (
                 <Dashboard
+                    retorno={retorno}
                     abrirDetalhe={abrirDetalhe}
                     abrirDashboard={() => setTela("dashboard")}
                     abrirNovoPedido={() => setTela("pedido")}
@@ -315,6 +333,7 @@ function App() {
         if (telaAtual === "consultarPedido") {
             return (
                 <ConsultarPedido
+                    retorno={retorno}
                     abrirDashboard={() => setTela("dashboard")}
                     abrirNovoPedido={() => setTela("pedido")}
                     abrirConsultarPedido={() =>
@@ -336,6 +355,7 @@ function App() {
         if (telaAtual === "pendentes") {
             return (
                 <Pendentes
+                    retorno={retorno}
                     voltarDashboard={() => setTela("dashboard")}
                     abrirDetalhe={abrirDetalhe}
                     abrirAprovar={abrirAprovar}
@@ -365,7 +385,7 @@ function App() {
             return (
                 <AprovarPedido
                     idPedido={idPedidoAberto}
-                    voltar={() => setTela("pendentes")}
+                    voltar={voltarDaFicha}
                 />
             );
         }
@@ -375,7 +395,7 @@ function App() {
             return (
                 <DetalhePedido
                     idPedido={idPedidoAberto}
-                    voltarDashboard={() => setTela("dashboard")}
+                    voltar={voltarDaFicha}
                     abrirNovoPedido={() => setTela("pedido")}
                     abrirConsultarPedido={() =>
                         setTela("consultarPedido")
@@ -385,7 +405,7 @@ function App() {
                     abrirClientes={() => setTela("clientes")}
                     abrirAlertas={() => setTela("alertas")}
 
-                    editarPedido={() => setTela("editarPedido")}
+                    editarPedido={() => navegar({ ...navegacao, tela: "editarPedido" })}
                 />
             );
         }
@@ -395,7 +415,7 @@ function App() {
             return (
                 <EditarPedido
                     idPedido={idPedidoAberto}
-                    voltar={() => setTela("detalhePedido")}
+                    voltar={() => navegar({ ...navegacao, tela: "detalhePedido" })}
 
                 />
             );
@@ -409,7 +429,7 @@ function App() {
         return null;
     }
 
-    // Somente o gerente visualiza a barra administrativa.
+    // Exibe a barra de acordo com a tela e o perfil.
     const mostrarBarra =
         estaAutenticado() &&
         podeExibirBarra(perfil, telaAtual);
@@ -433,14 +453,14 @@ function App() {
                 abrirConsultarPedido={() =>
                     setTela("consultarPedido")
                 }
-                abrirPendentes={() => setTela("pendentes")}
+                abrirPendentes={telaAtual === "aprovarPedido" ? voltarDaFicha : () => setTela("pendentes")}
                 abrirFinanceiro={() => setTela("financeiro")}
                 abrirClientes={() => setTela("clientes")}
                 abrirAlertas={() => setTela("alertas")}
                 fechar={
-                    telaAtual === "dashboard"
-                        ? sair
-                        : () => setTela("dashboard")
+                    telaAtual === "dashboard" ? sair :
+                    telaAtual === "aprovarPedido" ? voltarDaFicha :
+                    () => setTela("dashboard")
                 }
             />
 

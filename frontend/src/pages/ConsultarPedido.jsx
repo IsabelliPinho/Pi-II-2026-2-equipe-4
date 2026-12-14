@@ -24,6 +24,7 @@ function paraISO(data) {
 }
 
 function ConsultarPedido({
+    retorno,
     abrirDashboard,
     abrirNovoPedido,
     abrirConsultarPedido,
@@ -34,8 +35,10 @@ function ConsultarPedido({
     abrirDetalhe,
     fecharConsultarPedido
 }) {
-    const [inicio, setInicio] = useState("");
-    const [fim, setFim] = useState("");
+    const [inicio, setInicio] = useState(retorno?.inicio ?? "");
+    const [fim, setFim] = useState(retorno?.fim ?? "");
+    // A pessoa pode ter digitado outras datas sem aplicar uma nova busca.
+    const [periodo, setPeriodo] = useState(retorno?.periodo ?? { de: "", ate: "" });
 
     const [pedidos, setPedidos] = useState([]);
     const [carregando, setCarregando] = useState(true);
@@ -51,7 +54,7 @@ function ConsultarPedido({
     const [aviso, setAviso] = useState("");
 
     // RF003: consulta pedidos por período.
-    async function buscar(de = inicio, ate = fim) {
+    async function buscar(de = inicio, ate = fim, paginaInicial = 1) {
         setErro("");
         setErroCancelamento("");
         setAviso("");
@@ -86,7 +89,9 @@ function ConsultarPedido({
             });
 
             setPedidos(filtrados);
-            setPagina(1);
+            setPeriodo({ de, ate });
+            const ultimaPagina = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+            setPagina(Math.min(paginaInicial, ultimaPagina));
 
         } catch (e) {
             setPedidos([]);
@@ -105,7 +110,7 @@ function ConsultarPedido({
     useEffect(() => {
         let cancelado = false;
 
-        buscar("", "");
+        buscar(periodo.de, periodo.ate, retorno?.pagina);
 
         buscarClientes("")
             .then((lista) => {
@@ -470,7 +475,9 @@ function ConsultarPedido({
                                         title="Visualizar pedido"
                                         onClick={() => {
                                             if (abrirDetalhe) {
-                                                abrirDetalhe(pedido.id);
+                                                abrirDetalhe(pedido.id, {
+                                                    inicio, fim, periodo, pagina
+                                                });
                                             } else {
                                                 setAviso(
                                                     "A visualização detalhada não está disponível."

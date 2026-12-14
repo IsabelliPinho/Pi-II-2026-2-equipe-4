@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import "../styles/Pendentes.css";
+import { obterPerfil } from "../services/auth";
+import { podeAcessarTela } from "../utils/Permissoes";
 import ItensPedido from "../components/ItensPedido";
 
 import {
@@ -42,11 +44,13 @@ function extrairPedidos(resposta) {
     return [];
 }
 
-function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
+function Pendentes({ retorno, abrirDetalhe, abrirAprovar }) {
+    const podeAprovar = podeAcessarTela(obterPerfil(), "aprovarPedido");
+    const restaurarId = useRef(retorno?.id);
     const [pedidos, setPedidos] = useState([]);
     const [pedidosAgenda, setPedidosAgenda] = useState([]);
 
-    const [dataSelecionada, setDataSelecionada] = useState("");
+    const [dataSelecionada, setDataSelecionada] = useState(retorno?.dataSelecionada ?? "");
 
     const [carregando, setCarregando] = useState(true);
     const [carregandoAgenda, setCarregandoAgenda] = useState(true);
@@ -152,6 +156,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
 
     // Uma resposta antiga não pode substituir as restrições do pedido selecionado.
     async function selecionar(id) {
+        restaurarId.current = null;
         const consulta = ++consultaAtual.current;
         setSelecionadoId(id);
         setDetalhe(null);
@@ -247,6 +252,17 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
         : erro
         ? `Não foi possível carregar os pedidos pendentes: ${erro}`
         : "";
+
+    // Só restaura o pedido se ele continuar na agenda após uma edição ou aprovação.
+    useEffect(() => {
+        const id = restaurarId.current;
+        if (!id || carregandoLista || erroLista) return;
+
+        restaurarId.current = null;
+        if (listaTabela.some((pedido) => pedido.id === id)) {
+            selecionar(id);
+        }
+    }, [carregandoLista, erroLista, listaTabela]);
 
     // Dados do cliente selecionado.
     const cliente = detalhe
@@ -508,12 +524,18 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                         />
                     )}
 
+                    {!podeAprovar && detalhe?.statusPedido === "PENDENTE" && (
+                        <p className="estado-pendentes" role="status">
+                            Aguardando aprovação da gerente.
+                        </p>
+                    )}
+
                     {/* AÇÕES */}
                     <div className="acoes-detalhe">
                         <label className="marcar-atendida"
                             title={
                                 detalhe?.statusPedido === "PENDENTE"
-                                     ? "Aprove o pedido antes de marcá-lo como atendido."
+                                    ? "O pedido precisa ser aprovado antes de ser marcado como atendido."
                                     : ""
                             }
                         >
@@ -541,27 +563,22 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                             </span>
                         </label>
 
-                        <button
-                            className="pendentes-botao"
-                            disabled={!detalhe || detalhe.statusPedido !== "PENDENTE"}
-                            title={
-                                detalhe &&
-                                detalhe.statusPedido !== "PENDENTE"
-                                    ? `Pedido já está ${detalhe.statusPedido}. Só PENDENTE pode ser aprovado.`
-                                    : "Aprovar pedido"
-                            }
-                            onClick={() =>
-                                abrirAprovar?.(selecionadoId)
-                            }
-                        >
-                            Aprovar
-                        </button>
+                        {podeAprovar && (
+                            <button
+                                className="pendentes-botao"
+                                disabled={detalhe?.statusPedido !== "PENDENTE"}
+                                title="Aprovar pedido pendente"
+                                onClick={() => abrirAprovar(selecionadoId, { dataSelecionada })}
+                            >
+                                Aprovar
+                            </button>
+                        )}
 
                         <button
                             className="pendentes-botao"
                             disabled={!detalhe}
                             onClick={() =>
-                                abrirDetalhe?.(selecionadoId)
+                                abrirDetalhe?.(selecionadoId, { dataSelecionada })
                             }
                         >
                             Editar

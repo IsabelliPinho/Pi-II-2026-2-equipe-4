@@ -27,7 +27,6 @@ const PERMISSOES = {
         "consultarPedido",
         "pendentes",
         "detalhePedido",
-        "aprovarPedido",
         "alertas"
     ],
 

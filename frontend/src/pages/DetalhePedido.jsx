@@ -32,7 +32,7 @@ function prepararDataEdicao(data) {
 
 function DetalhePedido({
     idPedido,
-    voltarDashboard,
+    voltar,
     abrirNovoPedido,
     abrirConsultarPedido,
     abrirPendentes,
@@ -278,7 +278,8 @@ function DetalhePedido({
 
                 <button
                     className="detalhe-fechar"
-                    onClick={voltarDashboard}
+                    onClick={voltar}
+                    title="Voltar à tela anterior"
                     aria-label="Fechar"
                 >
                     <svg

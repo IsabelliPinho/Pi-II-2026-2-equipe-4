@@ -96,8 +96,8 @@ function GraficoSaidas({ dados }) {
     );
 }
 
-function Dashboard({ abrirPendentes, abrirFinanceiro, abrirDetalhe }) {
-    const [filtro, setFiltro] = useState("hoje");
+function Dashboard({ retorno, abrirPendentes, abrirFinanceiro, abrirDetalhe }) {
+    const [filtro, setFiltro] = useState(retorno?.filtro ?? "hoje");
     const [pedidos, setPedidos] = useState([]);
     const [clientes, setClientes] = useState([]);
     const [carregando, setCarregando] = useState(true);
@@ -113,6 +113,9 @@ function Dashboard({ abrirPendentes, abrirFinanceiro, abrirDetalhe }) {
             .finally(() => setCarregando(false));
     }, []);
 
+    const responsavel = podeAcessarTela(obterPerfil(), "aprovarPedido")
+        ? "sua confirmação"
+        : "confirmação da gerente";
     const aguardandoAprovacao = pedidos.filter(
         (p) => p.statusPedido === "PENDENTE"
     ).length;
@@ -189,7 +192,7 @@ function Dashboard({ abrirPendentes, abrirFinanceiro, abrirDetalhe }) {
 
                                             <button
                                                 type="button"
-                                                onClick={() => abrirDetalhe?.(pedido.id)}
+                                                onClick={() => abrirDetalhe?.(pedido.id, { filtro })}
                                             >
                                                 Ver Pedido
                                             </button>
@@ -210,10 +213,10 @@ function Dashboard({ abrirPendentes, abrirFinanceiro, abrirDetalhe }) {
 
                         <p>
                             {aguardandoAprovacao === 0
-                                ? "Nenhum pedido aguardando sua confirmação"
+                                ? `Nenhum pedido aguardando ${responsavel}`
                                 : aguardandoAprovacao === 1
-                                ? "Há 1 pedido aguardando sua confirmação"
-                                : `Há ${aguardandoAprovacao} pedidos aguardando sua confirmação`}
+                                ? `Há 1 pedido aguardando ${responsavel}`
+                                : `Há ${aguardandoAprovacao} pedidos aguardando ${responsavel}`}
                         </p>
 
                         <button type="button" onClick={abrirPendentes}>

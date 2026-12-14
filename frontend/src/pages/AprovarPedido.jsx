@@ -9,7 +9,7 @@ import {
 } from "../services/api";
 import { calcularValores, formatarData, moeda } from "../utils/Pedidos";
 import { obterPerfil } from "../services/auth";
-import { podeCancelarPedido } from "../utils/Permissoes";
+import { podeAcessarTela, podeCancelarPedido } from "../utils/Permissoes";
 
 // Aprovar = PENDENTE -> CONFIRMADO | Cancelar = PENDENTE -> CANCELADO
 function AprovarPedido({ idPedido, voltar }) {
@@ -65,6 +65,11 @@ function AprovarPedido({ idPedido, voltar }) {
     }
 
     function aprovar() {
+        if (!pendente || salvando || valores.erro) return;
+        if (!podeAcessarTela(obterPerfil(), "aprovarPedido")) {
+            setErro("A aprovação deve ser feita pela gerente.");
+            return;
+        }
         mudarStatus("CONFIRMADO", `Pedido ${numero} aprovado.`);
     }
 
