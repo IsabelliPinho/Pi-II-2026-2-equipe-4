@@ -237,7 +237,7 @@ function App() {
             return (
                 <Pedido
                     voltarDashboard={
-                        perfil === "GERENTE"
+                        podeAcessarTela(perfil, "dashboard")
                             ? () => setTela("dashboard")
                             : undefined
                     }

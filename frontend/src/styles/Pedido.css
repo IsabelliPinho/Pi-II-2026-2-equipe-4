@@ -27,14 +27,17 @@ body {
 ========================= */
 
 .pedido-header {
-    height: 51px;
-
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 56px;
     background-color: #5B292B;
-
     display: flex;
     align-items: center;
-
-    padding-left: 30px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 6px 30px;
 }
 
 
@@ -54,7 +57,7 @@ body {
 ========================= */
 
 .pedido-main {
-    min-height: calc(100vh - 51px);
+    min-height: calc(100vh - 56px);
 
     display: flex;
     justify-content: center;
@@ -312,11 +315,11 @@ body {
 @media (max-width: 450px) {
 
     .pedido-header {
-        padding-left: 20px;
+        padding-inline: 10px;
     }
 
     .pedido-header h1 {
-        font-size: 22px;
+        font-size: clamp(17px, 5vw, 22px);
     }
 
     .pedido-card {
@@ -329,23 +332,32 @@ body {
 }
 
 .botao-voltar-painel {
-    position: absolute;
-    right: 9px;
-    top: 7px;
-
-    width: 35px;
-    height: 35px;
-
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid #E8DCDD;
+    border-radius: 8px;
     background: transparent;
-
-    color: #ffffff;
-    font-size: 28px;
-    line-height: 35px;
-
+    color: #FFFFFF;
+    font: bold 14px Arial, sans-serif;
     cursor: pointer;
 }
 
 .botao-voltar-painel:hover {
-    opacity: 0.75;
+    background-color: #F8F6F5;
+    color: #5B292B;
+}
+
+.botao-voltar-painel:focus-visible {
+    outline: 2px solid #FFFFFF;
+    outline-offset: 2px;
+}
+
+@media (max-width: 450px) {
+    .botao-voltar-painel {
+        padding: 0 8px;
+        font-size: 13px;
+    }
 }
