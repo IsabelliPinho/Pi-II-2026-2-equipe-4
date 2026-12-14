@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import "../styles/ConsultarPedido.css";
 
@@ -53,7 +52,7 @@ function ConsultarPedido({
 
     const [aviso, setAviso] = useState("");
 
-    // RF003: consulta pedidos por período.
+    // RF003: consulta pedidos por período (data do pedido).
     async function buscar(de = inicio, ate = fim, paginaInicial = 1) {
         setErro("");
         setErroCancelamento("");
@@ -73,14 +72,14 @@ function ConsultarPedido({
         setCarregando(true);
 
         try {
-            const dados = await consultarPedidos({
-                inicio: de,
-                fim: ate
-            });
+            // O período vale para a data em que o pedido foi feito (coluna "Data Pedi.").
+            // A API filtra por data de entrega, que no caso de pedidos em aberto fica no futuro
+            // e some dos atalhos "Hoje", "Últimos 7 dias" etc. Por isso busca tudo e filtra aqui.
+            const dados = await consultarPedidos();
 
             const filtrados = dados.filter((pedido) => {
                 const dia =
-                    pedido.dataPrevista?.slice(0, 10) ?? "";
+                    pedido.dataPedido?.slice(0, 10) ?? "";
 
                 return (
                     (!de || (dia && dia >= de)) &&
@@ -599,6 +598,10 @@ function ConsultarPedido({
             )}
 
         </div>
+    );
+}
+
+export default ConsultarPedido;
     );
 }
 
