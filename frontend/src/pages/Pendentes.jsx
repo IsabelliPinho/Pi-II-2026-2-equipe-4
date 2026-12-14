@@ -123,7 +123,11 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
         buscarAgenda(dataSelecionada)
             .then((resposta) => {
                 if (ativo) {
-                    setPedidosAgenda(extrairPedidos(resposta));
+                    setPedidosAgenda(
+                        extrairPedidos(resposta).filter((p) =>
+                            estaPendente(p.statusPedido)
+                        )
+                    );
                 }
             })
             .catch((e) => {
@@ -164,8 +168,12 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
 
     // RF007: marca o pedido como atendido.
     async function marcarAtendido() {
-        if (!selecionadoId || detalhe?.statusPedido !== "PENDENTE") return;
-
+if (
+    !selecionadoId ||
+    !detalhe ||
+    !estaPendente(detalhe.statusPedido) ||
+    detalhe.statusPedido === "PENDENTE"
+) return;
         setMarcando(true);
 
         try {
@@ -178,13 +186,9 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                 atual.filter((p) => p.id !== selecionadoId)
             );
 
-            // Atualiza o status na agenda sem remover o pedido do dia.
+            // Também sai da agenda do dia (lista só de pendentes).
             setPedidosAgenda((atual) =>
-                atual.map((p) =>
-                    p.id === selecionadoId
-                        ? { ...p, statusPedido: STATUS_ATENDIDO }
-                        : p
-                )
+                atual.filter((p) => p.id !== selecionadoId)
             );
 
             setDetalhe((atual) =>
@@ -522,17 +526,24 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
 
                     {/* AÇÕES */}
                     <div className="acoes-detalhe">
-                        <label className="marcar-atendida">
+                        <label className="marcar-atendida"
+                            title={
+                                detalhe?.statusPedido === "PENDENTE"
+                                     ? "Aprove o pedido antes de marcá-lo como atendido."
+                                    : ""
+                            }
+                        >
                             <input
                                 type="checkbox"
                                 checked={
                                     detalhe?.statusPedido === STATUS_ATENDIDO ||
                                     detalhe?.statusPedido === "ENTREGUE"
                                 }
-                                disabled={
-                                    !detalhe ||
-                                    detalhe.statusPedido !== "PENDENTE" ||
-                                    marcando
+                            disabled={
+                                !detalhe ||
+                                !estaPendente(detalhe.statusPedido) ||
+                                detalhe.statusPedido === "PENDENTE" ||
+                                marcando
                                 }
                                 onChange={marcarAtendido}
                             />

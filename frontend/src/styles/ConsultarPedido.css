@@ -607,3 +607,83 @@ body {
         min-width: 640px;
     }
 }
+
+/* ===== Filtros e resumo proporcionais à lista (lista não muda) ===== */
+
+.consultar-pedido-main .filtros-pedidos {
+    width: min(520px, 100%);
+    margin: 0 auto 22px;
+    padding: 0;
+    column-gap: 20px;
+    row-gap: 14px;
+}
+
+.consultar-pedido-main .filtro-data input {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+/* Atalhos de período: pílulas pequenas */
+.consultar-pedido-main .filtros-rapidos {
+    margin: 0;
+    gap: 10px;
+}
+
+.consultar-pedido-main .filtros-rapidos button {
+    min-height: 26px;
+    padding: 3px 8px;
+    font-size: 12px;
+}
+
+/* Buscar e Limpar: lado a lado, no centro */
+.consultar-pedido-main .filtros-pedidos > button {
+    width: 108px;
+    min-height: 38px;
+    padding: 0;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.consultar-pedido-main .filtros-pedidos > button:nth-of-type(1) {
+    justify-self: end;
+}
+
+.consultar-pedido-main .filtros-pedidos > button:nth-of-type(2) {
+    justify-self: start;
+}
+
+/* Resumo do período: caixas mais baixas */
+.consultar-pedido-main .resumo-pedidos {
+    gap: 14px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+
+.consultar-pedido-main .resumo-pedidos > div {
+    min-height: 54px;
+    padding: 8px 12px;
+}
+
+.consultar-pedido-main .resumo-pedidos span {
+    font-size: 12px;
+}
+
+.consultar-pedido-main .resumo-pedidos strong {
+    font-size: 18px;
+}
+
+@media (max-width: 700px) {
+    .consultar-pedido-main .filtros-pedidos {
+        width: 100%;
+    }
+
+    .consultar-pedido-main .filtros-rapidos {
+        flex-wrap: wrap;
+    }
+
+    .consultar-pedido-main .filtros-rapidos button {
+        flex: 1 1 40%;
+    }
+}
