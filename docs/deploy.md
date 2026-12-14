@@ -19,8 +19,8 @@ O Vercel não executa o back-end Java; por isso o back-end roda no Render (Docke
 ## 2. Configuração
 
 ### 2.1 Banco (Supabase)
-- Projeto `GabiCake`. O schema e os dados iniciais vêm dos scripts `db/init/01` a `07`, executados em ordem no SQL Editor.
-- **RLS ligado em todas as 10 tabelas** (`cliente`, `configuracao_loja`, `gerente`, `item_pedido`, `pedido`, `perfil`, `produto`, `sessao`, `usuario`, `usuario_perfil`), sem policies. Com isso a Data API do Supabase (chave `anon`) não devolve dados. O back-end acessa pelo usuário `postgres`, que ignora o RLS.
+- Projeto `GabiCake`. O schema e os dados iniciais vêm dos scripts `db/init/01` a `10`, executados em ordem no SQL Editor. Estado atual do banco hospedado: scripts `01` a `10` aplicados (conferido em 14/12/2026).
+- **RLS ligado em todas as 11 tabelas** (`cliente`, `cliente_telefone`, `configuracao_loja`, `gerente`, `item_pedido`, `pedido`, `perfil`, `produto`, `sessao`, `usuario`, `usuario_perfil`), sem policies. Com isso a Data API do Supabase (chave `anon`) não devolve dados. O back-end acessa pelo usuário `postgres`, que ignora o RLS.
 - O back-end conecta pelo **Session pooler** (IPv4), porque o Render não alcança a conexão direta (IPv6).
 
 ### 2.2 Back-end (Render)
@@ -73,6 +73,8 @@ Esperado: `{"groups":["liveness","readiness"],"status":"UP"}`.
 **Voltar a uma versão anterior:** Render → `gabicake-api` → Events/Deploys → escolher o deploy anterior → Rollback.
 
 **Atualizar o back-end:** merge na `main`; o Render faz o deploy sozinho.
+
+**Atualizar o banco:** o Render e a Vercel só publicam o código. Todo script novo em `db/init` que vier num merge precisa ser aplicado também no Supabase (SQL Editor), em ordem numérica, **antes de testar o site**. Se faltar, o login funciona, mas as telas respondem erro 500 ("relation ... does not exist" nos logs do Render). O `08-unicidade-cadastros.sql` recusa cadastros duplicados (mesmo nome e telefone de cliente, nome de gerente ou de produto): junte ou remova os repetidos antes de rodá-lo. Depois de aplicar, atualize a linha "Estado atual do banco hospedado" na seção 2.1.
 
 **Atualizar o front:**
 ```bash
