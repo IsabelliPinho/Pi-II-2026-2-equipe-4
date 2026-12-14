@@ -264,6 +264,11 @@ function App() {
             return (
                 <Carrinho
                     carrinho={carrinho}
+                    removerProduto={(indice) =>
+                        setCarrinho((atual) =>
+                            atual.filter((_, i) => i !== indice)
+                        )
+                    }
                     adicionarProduto={() => setTela("pedido")}
                     realizarPedido={() => setTela("dados")}
                     fecharCarrinho={() => setTela("pedido")}
