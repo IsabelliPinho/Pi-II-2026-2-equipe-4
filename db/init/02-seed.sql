@@ -99,3 +99,7 @@ INSERT INTO item_pedido (pedido_id, produto_id, quantidade, tema, peso, tipo_mas
  (14,  5,  1, 'Chá de bebê',            1.800, 'Limão',              'Mousse de limão'),
  (15,  1,  1, 'Boteco',                 2.500, 'Chocolate',          'Brigadeiro'),
  (15, 11, 24, NULL,                     NULL,  NULL,                 NULL);
+
+ -- ---------- ADicionando planilha financeira da loja ----------
+INSERT INTO configuracao_loja (id, endereco_loja, raio_entrega_km, antecedencia_minima_horas, url_planilha_financeira) VALUES
+ (1, 'Rua Dom Pedro II, 1761, Crateús - CE, 63700-615', 15.000, 24, 'https://docs.google.com/spreadsheets/d/1iQ5Ah4cHxp4I8kPYx6InN-H6ikg894RItZ8xTlMkJNg/edit?usp=sharing');
