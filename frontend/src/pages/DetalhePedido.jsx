@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import "../styles/DetalhePedido.css";
+import ItensPedido from "../components/ItensPedido";
 
 import {
     atualizarPedido,
@@ -96,7 +97,7 @@ function DetalhePedido({
                 const mapa = {};
 
                 listaProdutos.forEach((produto) => {
-                    mapa[produto.id ?? produto.idProduto] = produto.nome;
+                    mapa[produto.id ?? produto.idProduto] = produto;
                 });
 
                 setProdutos(mapa);
@@ -558,48 +559,11 @@ function DetalhePedido({
                             </section>
                         </div>
 
-                        {/* SEGUNDA LINHA */}
-                        <div className="linha-cards">
-                            {/* DESCRIÇÃO */}
-                            <section className="card-detalhe card-descricao">
-                                <h2>Descrição do Pedido</h2>
-
-                                <div className="descricao-conteudo">
-                                    {pedido.itens?.map((item, i) => (
-                                        <p key={i}>
-                                            {item.quantidade}x{" "}
-                                            {produtos[item.idProduto] ??
-                                                `Produto ${item.idProduto}`}
-                                            {item.peso
-                                                ? `, ${item.peso} kg`
-                                                : ""}
-                                            {item.tipoMassa
-                                                ? ` · massa: ${item.tipoMassa}`
-                                                : ""}
-                                            {item.tipoRecheio
-                                                ? ` · recheio: ${item.tipoRecheio}`
-                                                : ""}
-                                            {item.tema
-                                                ? ` · tema: ${item.tema}`
-                                                : ""}
-                                        </p>
-                                    ))}
-                                </div>
-                            </section>
-
-                            {/* OBSERVAÇÕES */}
-                            <section className="card-detalhe card-observacoes">
-                                <h2>Observações</h2>
-
-                                <div className="observacoes-conteudo">
-                                    <p>
-                                        {pedido.observacoes ??
-                                            pedido.observacao ??
-                                            "Sem observações."}
-                                    </p>
-                                </div>
-                            </section>
-                        </div>
+                        <ItensPedido
+                            itens={pedido.itens}
+                            produtos={produtos}
+                            observacoes={pedido.observacoes || pedido.observacao}
+                        />
 
                         {/* TERCEIRA LINHA */}
                         <section className="card-detalhe card-tipo">

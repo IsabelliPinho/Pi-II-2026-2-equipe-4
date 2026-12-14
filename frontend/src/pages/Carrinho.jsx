@@ -1,5 +1,6 @@
 
 import "../styles/Carrinho.css";
+import ItensPedido from "../components/ItensPedido";
 
 function Carrinho({
     carrinho = [],
@@ -38,32 +39,28 @@ function Carrinho({
 
                 <div className="lista-bolos">
                     {carrinho.length > 0 ? (
-                        carrinho.map((produto, index) => (
-                            <div
-                                className="item-carrinho"
-                                key={`${produto.idProduto}-${index}`}
-                            >
-                                <p className="item-carrinho-nome">{produto.nome}</p>
-                                <p>
-                                    {Number(produto.preco).toLocaleString(
-                                        "pt-BR",
-                                        {
+                        <ItensPedido
+                            itens={carrinho}
+                            renderAcoes={(produto, index) => (
+                                <>
+                                    <span>
+                                        {Number(produto.preco).toLocaleString("pt-BR", {
                                             style: "currency",
                                             currency: "BRL"
-                                        }
-                                    )}
-                                </p>
-                                <button
-                                    type="button"
-                                    className="item-carrinho-remover"
-                                    onClick={() => removerProduto?.(index)}
-                                    aria-label={`Remover ${produto.nome} do carrinho`}
-                                    title="Remover produto"
-                                >
-                                    ×
-                                </button>
-                            </div>
-                        ))
+                                        })}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="item-carrinho-remover"
+                                        onClick={() => removerProduto?.(index)}
+                                        aria-label={`Remover ${produto.nome} do carrinho, item ${index + 1}`}
+                                        title="Remover produto"
+                                    >
+                                        ×
+                                    </button>
+                                </>
+                            )}
+                        />
                     ) : (
                         <p>Seu carrinho está vazio.</p>
                     )}

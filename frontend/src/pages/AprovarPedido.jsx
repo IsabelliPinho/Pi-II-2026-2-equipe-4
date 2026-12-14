@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "../styles/AprovarPedido.css";
+import ItensPedido from "../components/ItensPedido";
 import {
     atualizarPedido,
     buscarClientes,
@@ -45,19 +46,6 @@ function AprovarPedido({ idPedido, voltar }) {
     }, [idPedido]);
 
     const itens = pedido?.itens ?? [];
-
-    const descricao = itens
-        .map((item) => {
-            const nome = produtos[item.idProduto]?.nome ?? `Produto ${item.idProduto}`;
-            const extras = [
-                item.peso ? `${item.peso} kg` : null,
-                item.tipoMassa ? `massa: ${item.tipoMassa}` : null,
-                item.tipoRecheio ? `recheio: ${item.tipoRecheio}` : null,
-                item.tema ? `tema: ${item.tema}` : null
-            ].filter(Boolean);
-            return `${item.quantidade}x ${nome}${extras.length ? " — " + extras.join(", ") : ""}`;
-        })
-        .join("\n");
 
     const total = itens.reduce(
         (soma, item) =>
@@ -128,11 +116,10 @@ function AprovarPedido({ idPedido, voltar }) {
                             value={pedido.dataPedido ? `Data do pedido: ${formatarData(pedido.dataPedido)}` : ""}
                         />
 
-                        <textarea
-                            className="aprovar-campo aprovar-descricao"
-                            readOnly
-                            value={descricao}
-                            placeholder="Descrição do pedido"
+                        <ItensPedido
+                            itens={itens}
+                            produtos={produtos}
+                            observacoes={pedido.observacoes || pedido.observacao}
                         />
 
                         <section className="aprovar-card">
@@ -174,13 +161,6 @@ function AprovarPedido({ idPedido, voltar }) {
                                     ? `${pedido.formaEntrega === "ENTREGA" ? "Entrega" : "Retirada"}: ${formatarData(pedido.dataPrevista)}`
                                     : ""
                             }
-                        />
-
-                        <textarea
-                            className="aprovar-campo aprovar-observacoes"
-                            readOnly
-                            value={pedido.observacoes ?? ""}
-                            placeholder="Observações"
                         />
 
                         {!pendente && (

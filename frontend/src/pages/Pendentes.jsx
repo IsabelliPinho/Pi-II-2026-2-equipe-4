@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "../styles/Pendentes.css";
+import ItensPedido from "../components/ItensPedido";
 
 import {
     atualizarPedido,
@@ -57,6 +58,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
     const [clientesPorId, setClientesPorId] = useState({});
     const [produtosPorId, setProdutosPorId] = useState({});
 
+    const consultaAtual = useRef(0);
     const [selecionadoId, setSelecionadoId] = useState(null);
     const [detalhe, setDetalhe] = useState(null);
     const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
@@ -98,7 +100,7 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
                 const mapa = {};
 
                 lista.forEach((p) => {
-                    mapa[p.id ?? p.idProduto] = p.nome;
+                    mapa[p.id ?? p.idProduto] = p;
                 });
 
                 setProdutosPorId(mapa);
@@ -148,32 +150,43 @@ function Pendentes({ voltarDashboard, abrirDetalhe, abrirAprovar }) {
         };
     }, [dataSelecionada]);
 
-    // Seleciona um pedido e consulta seus detalhes.
-    function selecionar(id) {
+    // Uma resposta antiga não pode substituir as restrições do pedido selecionado.
+    async function selecionar(id) {
+        const consulta = ++consultaAtual.current;
         setSelecionadoId(id);
         setDetalhe(null);
         setAviso(null);
-        setCarregandoDetalhe(true);
+        setCarregandoDetalhe(id != null);
+        if (id == null) return;
 
-        buscarPedido(id)
-            .then(setDetalhe)
-            .catch((e) =>
-                setAviso({
-                    tipo: "erro",
-                    texto: e.message
-                })
-            )
-            .finally(() => setCarregandoDetalhe(false));
+        try {
+            const pedido = await buscarPedido(id);
+            if (consulta === consultaAtual.current && pedido.id === id) {
+                setDetalhe(pedido);
+            }
+        } catch (e) {
+            if (consulta === consultaAtual.current) {
+                setAviso({ tipo: "erro", texto: e.message });
+            }
+        } finally {
+            if (consulta === consultaAtual.current) setCarregandoDetalhe(false);
+        }
+    }
+
+    function alterarData(data) {
+        selecionar(null);
+        setDataSelecionada(data);
     }
 
     // RF007: marca o pedido como atendido.
     async function marcarAtendido() {
-if (
-    !selecionadoId ||
-    !detalhe ||
-    !estaPendente(detalhe.statusPedido) ||
-    detalhe.statusPedido === "PENDENTE"
-) return;
+        if (
+            !detalhe ||
+            detalhe.id !== selecionadoId ||
+            !estaPendente(detalhe.statusPedido) ||
+            detalhe.statusPedido === "PENDENTE"
+        ) return;
+
         setMarcando(true);
 
         try {
@@ -192,7 +205,7 @@ if (
             );
 
             setDetalhe((atual) =>
-                atual
+                atual?.id === selecionadoId
                     ? { ...atual, statusPedido: STATUS_ATENDIDO }
                     : atual
             );
@@ -239,26 +252,6 @@ if (
     const cliente = detalhe
         ? clientesPorId[detalhe.idCliente]
         : null;
-
-    // Monta a descrição dos itens do pedido.
-    const textoPedido = detalhe?.itens
-        ?.map((item) => {
-            const nome =
-                produtosPorId[item.idProduto] ??
-                `Produto ${item.idProduto}`;
-
-            const extras = [
-                item.peso ? `${item.peso} kg` : null,
-                item.tipoMassa ? `massa: ${item.tipoMassa}` : null,
-                item.tipoRecheio ? `recheio: ${item.tipoRecheio}` : null,
-                item.tema ? `tema: ${item.tema}` : null
-            ].filter(Boolean);
-
-            return `${item.quantidade}x ${nome}${
-                extras.length ? " — " + extras.join(", ") : ""
-            }`;
-        })
-        .join("\n");
 
     // Monta as informações de entrega ou retirada.
     const textoEntrega = detalhe
@@ -324,14 +317,14 @@ if (
                                 type="date"
                                 value={dataSelecionada}
                                 onChange={(e) =>
-                                    setDataSelecionada(e.target.value)
+                                    alterarData(e.target.value)
                                 }
                             />
 
                             <button
                                 type="button"
                                 className="pendentes-filtro-todos"
-                                onClick={() => setDataSelecionada("")}
+                                onClick={() => alterarData("")}
                                 disabled={!filtrandoPorData}
                             >
                                 Ver todos
@@ -507,22 +500,13 @@ if (
                         />
                     </div>
 
-                    <div className="campo-detalhe">
-                        <label>Pedido</label>
-                        <textarea
-                            readOnly
-                            value={textoPedido ?? ""}
+                    {detalhe && (
+                        <ItensPedido
+                            itens={detalhe.itens}
+                            produtos={produtosPorId}
+                            observacoes={detalhe.observacoes || detalhe.observacao}
                         />
-                    </div>
-
-                    <div className="campo-detalhe">
-                        <label>Observações</label>
-                        <textarea
-                            className="campo-observacoes"
-                            readOnly
-                            value={detalhe?.observacoes ?? ""}
-                        />
-                    </div>
+                    )}
 
                     {/* AÇÕES */}
                     <div className="acoes-detalhe">
