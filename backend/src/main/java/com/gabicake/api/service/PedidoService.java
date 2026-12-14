@@ -80,9 +80,14 @@ public class PedidoService {
         if (primeiro != null && ultimo != null && primeiro.isAfter(ultimo)) {
             throw ApiException.validacao("A data de início não pode ser posterior ao fim.");
         }
-        List<PedidoEntity> pedidos = pedidoRepository.consultarResumos(filtro,
-                primeiro == null ? null : primeiro.atStartOfDay(),
-                ultimo == null ? null : ultimo.plusDays(1).atStartOfDay());
+        LocalDateTime dataInicio = (primeiro == null)
+                ? LocalDateTime.of(1970, 1, 1, 0, 0)
+                : primeiro.atStartOfDay();
+        LocalDateTime dataFim = (ultimo == null)
+                ? LocalDateTime.of(2999, 12, 31, 23, 59, 59)
+                : ultimo.plusDays(1).atStartOfDay();
+
+        List<PedidoEntity> pedidos = pedidoRepository.consultarResumos(filtro, dataInicio, dataFim);
 
         return pedidos.stream()
                 .map(p -> {
