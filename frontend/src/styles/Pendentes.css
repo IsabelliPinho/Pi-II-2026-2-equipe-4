@@ -651,3 +651,187 @@ body {
 .pendentes-esquerda .tabela-pendentes {
     margin-top: 0;
 }
+/* =========================================================
+   TELA MAIOR (mesmo padrão da tela Consultar Pedidos)
+   Tudo acima da lista acompanha a largura dela.
+========================================================= */
+
+.pendentes-main {
+    width: min(1200px, 94%);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: 48px;
+    padding-top: 40px;
+    padding-bottom: 32px;
+}
+
+.pendentes-esquerda,
+.detalhes-pendente {
+    min-width: 0;
+}
+
+.pendentes-esquerda h1,
+.detalhes-pendente h1 {
+    font-size: 26px;
+    margin-bottom: 16px;
+}
+
+/* Resumo: rótulo pequeno em cima, número grande embaixo */
+.pendentes-esquerda .resumo-pendentes {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 5px;
+    background: #f4d2dc;
+}
+
+.pendentes-esquerda .resumo-pendentes h2 {
+    display: none;
+}
+
+.pendentes-esquerda .resumo-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.pendentes-esquerda .resumo-card,
+.pendentes-esquerda .resumo-entrega {
+    min-height: 64px;
+    padding: 12px;
+    border-radius: 5px;
+    background: #edacbd;
+    align-items: flex-start;
+    text-align: left;
+    gap: 4px;
+}
+
+.pendentes-esquerda .resumo-card span {
+    color: #4b3034;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.pendentes-esquerda .resumo-card strong {
+    color: #5b292b;
+    font-size: 22px;
+    line-height: 1.1;
+}
+
+/* Filtro de data */
+.pendentes-esquerda .pendentes-filtro {
+    margin: 20px 0;
+}
+
+.pendentes-esquerda .pendentes-filtro-linha input,
+.pendentes-esquerda .pendentes-filtro-todos {
+    height: 44px;
+    font-size: 15px;
+}
+
+.pendentes-esquerda .pendentes-titulo-lista {
+    font-size: 20px;
+}
+
+/* Lista maior */
+.pendentes-esquerda .tabela-pendentes {
+    width: 100%;
+    min-height: 420px;
+    box-shadow: 0 1px 2px #00000008;
+}
+
+.pendentes-esquerda .tabela-pendentes-header,
+.pendentes-esquerda .linha-pendente {
+    grid-template-columns: 0.55fr 1.5fr 1fr 0.8fr 1fr;
+    gap: 8px;
+    padding: 0 16px;
+}
+
+.pendentes-esquerda .tabela-pendentes-header {
+    height: 40px;
+    font-size: 13px;
+}
+
+.pendentes-esquerda .linha-pendente {
+    height: 48px;
+    font-size: 14px;
+    border-bottom: 1px solid #f6eeee;
+}
+
+.pendentes-esquerda .linha-pendente:hover {
+    background: #fff8fa;
+}
+
+.pendentes-esquerda .linha-selecionada,
+.pendentes-esquerda .linha-selecionada:hover {
+    background-color: #f4cdd6;
+}
+
+.estado-pendentes {
+    font-size: 15px;
+    padding: 20px;
+}
+
+/* Detalhes ocupam a coluna toda */
+.detalhes-pendente .campo-detalhe,
+.detalhes-pendente .campo-detalhe input,
+.detalhes-pendente .campo-detalhe textarea,
+.detalhes-pendente .acoes-detalhe {
+    width: 100%;
+}
+
+.detalhes-pendente .campo-detalhe label {
+    font-size: 14px;
+}
+
+.detalhes-pendente .campo-detalhe input {
+    height: 40px;
+    font-size: 14px;
+}
+
+.detalhes-pendente .campo-detalhe textarea {
+    height: 90px;
+    font-size: 14px;
+}
+
+.detalhes-pendente .campo-detalhe .campo-observacoes {
+    height: 70px;
+}
+
+.marcar-atendida {
+    font-size: 14px;
+    gap: 8px;
+}
+
+.pendentes-botao {
+    width: 140px;
+    height: 44px;
+    font-size: 14px;
+}
+
+.pendentes-botao:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+    .pendentes-main {
+        display: flex;
+        flex-direction: column;
+        gap: 32px;
+    }
+}
+
+@media (max-width: 600px) {
+    .pendentes-esquerda .resumo-cards {
+        gap: 8px;
+    }
+
+    .pendentes-esquerda .tabela-pendentes {
+        overflow-x: auto;
+    }
+
+    .pendentes-esquerda .tabela-pendentes-header,
+    .pendentes-esquerda .linha-pendente {
+        min-width: 480px;
+    }
+}
