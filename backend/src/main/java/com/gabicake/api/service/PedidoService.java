@@ -27,6 +27,7 @@ import com.gabicake.api.model.Pedido;
 import com.gabicake.api.repository.ClienteRepository;
 import com.gabicake.api.repository.PedidoRepository;
 import com.gabicake.api.repository.ProdutoRepository;
+import java.time.LocalTime;
 
 @Service
 @Transactional(readOnly = true)
@@ -167,6 +168,7 @@ public class PedidoService {
         entity.setItens(converterItens(pedidoDto.getItens()));
         conferirSubtotal(entity);
         regras.validarPrazo(entity, agora);
+        validarHorario(entity.getDataPrevista());
         aplicarEntrega(entity, pedidoDto);
         return converterParaModelo(pedidoRepository.saveAndFlush(entity));
     }
@@ -293,6 +295,7 @@ public class PedidoService {
         if (reagendando) existente.setDataPrevista(alteracoes.getDataPrevista());
         if (reagendando || confirmando || alteracoes.getItens() != null) {
             regras.validarPrazo(existente, LocalDateTime.now());
+            validarHorario(existente.getDataPrevista());
         }
         if (enderecoInformado || confirmando || reagendando || alteracoes.getIdCliente() != null
                 || alteracoes.getItens() != null || alteracoes.getDesconto() != null
@@ -302,7 +305,19 @@ public class PedidoService {
         existente.setAtualizadoEm(LocalDateTime.now());
         return converterParaModelo(pedidoRepository.saveAndFlush(existente));
     }
+    // adicionando filtro de horário faltante 
+    private static void validarHorario(LocalDateTime dataPrevista) {
+        LocalTime hora = dataPrevista.toLocalTime();
+        LocalTime abertura = LocalTime.of(7, 0);
+        LocalTime fechamento = LocalTime.of(21, 0);
 
+        if (hora.isBefore(abertura) || hora.isAfter(fechamento)) {
+            throw ApiException.validacao(
+                    "O horário previsto para entrega ou retirada deve ser entre 07:00 e 21:00."
+            );
+        }
+    }
+   
     private void aplicarEntrega(PedidoEntity existente, Pedido alteracoes) {
         if (alteracoes.getFormaEntrega() != null) {
             String forma = alteracoes.getFormaEntrega().trim().toUpperCase(Locale.ROOT);
