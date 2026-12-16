@@ -602,7 +602,3 @@ function ConsultarPedido({
 }
 
 export default ConsultarPedido;
-    );
-}
-
-export default ConsultarPedido;
